@@ -250,7 +250,16 @@ svg.vpar .pux-val{fill:var(--ink);font-weight:600}
 svg.vpar .pux-acum{fill:var(--muted);font-weight:400}
 svg.vpar .pux-80 line{stroke:var(--warn);stroke-width:1.5;stroke-dasharray:6 4}
 svg.vpar .pux-80 text{fill:var(--warn);font-size:11px;font-weight:600}
-svg.vpar g[role="button"]:focus{outline:none}svg.vpar g[role="button"]:focus-visible rect{stroke:var(--accent);stroke-width:2.5}</textarea>
+svg.vpar g[role="button"]:focus{outline:none}svg.vpar g[role="button"]:focus-visible rect{stroke:var(--accent);stroke-width:2.5}
+/* AJUSTES (01/01/2027) · tablet com luva: com dedo (pointer:coarse) botão, campo, aba e opção têm pelo menos 44 px. Mouse, impressão e folhas A4 não mudam.
+   O "i" de ajuda fica pequeno no desenho; a área que responde ao toque é que cresce. */
+@media screen and (pointer:coarse){
+  button:not(.ib):not(.i),select,summary,[role="tab"],a.b,a.btn,input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]):not([type="color"]){min-height:44px!important;box-sizing:border-box}
+  input[type="checkbox"],input[type="radio"]{min-width:24px;min-height:24px}
+  button.ib,button.i{position:relative}
+  button.ib::after,button.i::after{content:"";position:absolute;inset:-14px}
+}
+</textarea>
 
 <!-- comum/visual -->
 <textarea data-vac-source="comum/visual" spellcheck="false"><style id="vac-visual">
@@ -3889,7 +3898,7 @@ document.addEventListener('click', ev => { const b = ev.target.closest('.vk-mais
  const VAC_PODE_TXT = { lancar: 'lançar ou editar', fechar: 'fechar ou reabrir', importar: 'importar', excluir: 'excluir', configurar: 'configurar', montar: 'montar o checklist da limpeza', gravar: 'gravar' };
 const VAC_PODE_MAPA = {
   oee: {
-    lancar: '#mkDay,#eOk,#eDel,#eClr,#abOk,#abSave,#abDel,#hhExtra,#hhPause,#iSave,#iDel,#dOff,#offDay,#dfOk,#otOk,#pdOff,#pdStart,#opStartProd,#gAdd,#gOk,#dGo,#dMove,#mvOk,#dRestore,#nOk,#rpNoteSave,#ordFill,#plNew,#pdExtra,#pdNorm,#pPasteGo,#aOk,#simCenSalvar,[data-lancdia],[data-geldia]',
+    lancar: '#mkDay,#eOk,#eDel,#eClr,#abOk,#abSave,#abDel,#hhExtra,#hhPause,#iSave,#iDel,#dOff,#offDay,#dfOk,#otOk,#pdOff,#pdStart,#opStartProd,#gAdd,#gOk,#dGo,#dMove,#mvOk,#dRestore,#nOk,#rpNoteSave,#ordFill,#plNew,#pdExtra,#pdNorm,#pPasteGo,#aOk,#simCenSalvar,[data-good],[data-tttot],[data-lancdia],[data-geldia],[data-ivcat]',
     fechar: '#dClose,#dReopen,#dPend,#clsOk,#enOk,[data-closeps],#horRecalc',
     importar: '#imMeta,#imPar,#imPlan,#imRel,#imSrv,#ltImp,#mGo,#bImport,#rMap',
     excluir: '#dDel,#hdDel,#hdMv,#dmDel,#simCenDel',
@@ -3935,6 +3944,14 @@ VAC_PODE_MAPA.linha = {
 /* 1.4.0 · FORM-01: formulários. configurar = criar, editar e emitir o formulário (como o cadastro de checklist); lancar = avaliar
    OK/NC/N/A e marcar como executado (rotina do turno); fechar = confirmar, devolver para ajuste ou reabrir. As gravações conferem
    a mesma permissão (fmGravar). */
+/* AJUSTES (01/01/2027) · sem sessão na plataforma: falta entrar; não é o perfil que impede */
+function vacSemSessao() { return !!window.__vacEmbedded &amp;&amp; !(typeof vacDemo !== 'undefined' &amp;&amp; vacDemo.ativo) &amp;&amp; !vacLogin.sessao(); }
+/* Link que abre formulário (#novaParada=, #novaOS=) sem sessão: guarda o endereço nesta aba, pede o login e abre o formulário depois de a pessoa entrar,
+   mesmo que o módulo recomece com a troca de pessoa. Vale 15 min e uma vez só; nada é gravado por ele. */
+const vacLinkEspera = { t: 0, k: () => 'vac.linkEspera.' + PAGE.id,
+  guarda(h) { try { sessionStorage.setItem(this.k(), JSON.stringify({ h, em: Date.now() })); } catch (e) { } this.mem = { h, em: Date.now() }; vacToast('Entre com o seu ID e a sua senha para continuar. O formulário abre em seguida.', 1); this.vigia(); try { if (!vacLogin.aberto) vacLogin.abrir({ pedido: true }); } catch (e) { } },
+  le() { let x = this.mem || null; try { x = JSON.parse(sessionStorage.getItem(this.k())) || x; } catch (e) { } return x &amp;&amp; typeof x.h === 'string' &amp;&amp; Date.now() - x.em < 9e5 ? x : null; },
+  vigia() { clearInterval(this.t); this.t = setInterval(() => { const x = this.le(); if (!x) return clearInterval(this.t); if (vacSemSessao() || vacLogin.aberto) return; clearInterval(this.t); this.mem = null; try { sessionStorage.removeItem(this.k()); } catch (e) { } location.hash = x.h; }, 400); } };
 function vacPodeAqui(fn) { if (fn === 'montar') return vacPodeAqui('lancar') || !!(!window.__vacEmbedded || (typeof vacDemo !== 'undefined' &amp;&amp; vacDemo.ativo) || vacLogin.sessao()) &amp;&amp; vacPodePuxarLimpeza(vacCad(), vacUsuario()); if (window.__vacEmbedded &amp;&amp; !(typeof vacDemo !== 'undefined' &amp;&amp; vacDemo.ativo) &amp;&amp; !['ver','exportar'].includes(fn) &amp;&amp; !vacLogin.sessao()) return false; if (typeof vacPode !== 'function' || typeof PAGE === 'undefined' || !PAGE) return true; try { return vacPode(VAC_PODE_MOD[PAGE.id] || PAGE.id, fn); } catch (e) { return true; } }
 const vacTravas = (() => {
   let agendado = 0;
@@ -4153,7 +4170,7 @@ window.vacPagina = (() => {
      casca com a aba e o período) e uma 4ª quando a pasta conecta. Cada vez abria um formulário igual, e criar num deles deixava os outros
      prontos para criar de novo. Agora ela é entregue uma vez por pedido: o endereço com que o módulo abriu já foi lido pela entrada, e
      a reposição só porque a pasta conectou não a repete. Um pedido novo (outro clique no link, voltar ao módulo) entrega de novo. */
-  const ROTA_FORM = /^#(?:nova|novaOS)=/;
+  const ROTA_FORM = /^#(?:nova|novaOS|novaParada)=/;
   const normHash = (h) => { h = String(h || ''); if (h &amp;&amp; h[0] !== '#') h = '#' + h; try { return decodeURIComponent(h); } catch (e) { return h; } };
   let irBoot = normHash(location.hash);
   let voltouIr = false;
@@ -10228,7 +10245,7 @@ const MT_APP={
   const pessoas=(prod.length?prod:U).map(u=>({id:String(u.codigo),n:u.nome||String(u.codigo),t:u.turno||''})).sort((a,b)=>a.n.localeCompare(b.n,'pt-BR'));
   const todos=this.todos(U,pessoas);   /* 3.2.40 · "Não estou na lista": quem não é da produção (ex.: o técnico que lança o turno nas férias) */
   return{c:{linha:linha.nome||'Linha',unidade:'mil',junta:30,turnos,jornadas,turnosVig,cats,maqs:maqs.map(x=>x.n),maqsCod:Object.fromEntries(maqs.map(x=>[x.n,x.c])),motivos:mots.map(x=>x.n),motivosCod:Object.fromEntries(mots.map(x=>[x.n,x.c])),motivosCat:Object.fromEntries(mots.map((x,i)=>[x.n,this.catPar(parAt[i])])),
-   pessoas,todos,scrapGel:['Purga','Sobra no barril','Outros'],modeloWa:String(((D.parametros||{}).celular||{}).mensagemWhats||''),alertas:this.alertas(D),faixaOee:this.faixaOee(D),fonte:{cadRev:D.rev??null,geradoEm:new Date().toISOString(),por:user()||''},rev:Date.now()},semMeta:av};},
+   pessoas,todos,scrapGel:['Purga','Sobra no barril','Outros'],modeloWa:String(((D.parametros||{}).celular||{}).mensagemWhats||''),alertas:this.alertas(D),faixaOee:this.faixaOee(D),fonte:{...this.fusoCel(D),cadRev:D.rev??null,geradoEm:new Date().toISOString(),por:user()||''},rev:Date.now()},semMeta:av};},
  /* 3.2.75 · Linha 2.13.0, Fase 2 (pedido do responsável, 13/12/2026): limites dos avisos do Meu Turno (parametros.celular.alertas = {horaPct, scrapPct}).
     Só avisam no celular; não bloqueiam nem mudam número. Vazio = padrão do app: hora acima de 150% do plano e scrap acima de 2,5%. */
  ALERTA_PADRAO:{horaPct:150,scrapPct:2.5},
@@ -10263,7 +10280,7 @@ const MT_APP={
  gerarLinha(D){const t=typeof vacCodigo!=='undefined'&amp;&amp;vacCodigo.celular?vacCodigo.celular('linha'):null;if(!t)throw new Error('Modelo do app da linha não encontrado nesta plataforma.');
   const M='/*MODS*/',i=t.indexOf(M+'null'+M);if(i<0)throw new Error('Modelo do app da linha sem o marcador dos módulos.');
   const at=x=>x&amp;&amp;x.ativo!==false,linha=((D.linhas||[]).find(at)||{}).nome||'Linha',cfgOp=this.cfg(D).c;
-  const mods={op:cfgOp.turnos.length&amp;&amp;cfgOp.cats.length?this.gerar(D,'meu-turno'):null,man:this.cfgMan(D).maqs.length?this.gerar(D,'manutencao'):null,par:vacCodigo.celular('painel'),ges:vacCodigo.celular('gestao'),chk:vacCodigo.celular('checklist'),cad:vacCodigo.celular('cadastro'),meta:{linha,geradoEm:new Date().toISOString(),cadRev:D.rev??null,adms:this.admIds(D),versao:(NOVIDADES[0]||{}).v||null},...this.genteCel(D),...this.avisosCel(D)   /* 3.2.178 · LINHA-INICIO: versão da plataforma, para "Sobre a versão" no celular */};
+  const mods={op:cfgOp.turnos.length&amp;&amp;cfgOp.cats.length?this.gerar(D,'meu-turno'):null,man:this.cfgMan(D).maqs.length?this.gerar(D,'manutencao'):null,par:vacCodigo.celular('painel'),ges:vacCodigo.celular('gestao'),chk:vacCodigo.celular('checklist'),cad:vacCodigo.celular('cadastro'),meta:{linha,geradoEm:new Date().toISOString(),cadRev:D.rev??null,adms:this.admIds(D),...this.fusoCel(D),versao:(NOVIDADES[0]||{}).v||null},...this.genteCel(D),...this.avisosCel(D)   /* 3.2.178 · LINHA-INICIO: versão da plataforma, para "Sobre a versão" no celular */};
   /* 3.2.78 · Gestão (só leitura, sem cadastro) vai sempre junto; Entrega 5a · Cadastro (árvore e mapa, só consulta) também */
   if(!mods.op&amp;&amp;!mods.man)throw new Error('Cadastre turnos e catálogos com PPH (Operação) ou equipamentos (Manutenção) antes de gerar.');
   const seg=x=>JSON.stringify(x).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
@@ -10287,6 +10304,8 @@ const MT_APP={
  /* 1.9.106 · APP-CEL fase 3 (27/11/2026): cadastro da plataforma para o celular por QR (ou arquivo). O pacote leva a configuração dos dois
     módulos, igual à do app gerado; o Linha.html no celular lê as partes pela câmera e grava em mt.cfg e mm.cfg (o módulo usa a mais nova). */
  /* 3.2.79 · ADM da Gestão no Linha: IDs (texto) de quem é ADMIN ativo no cadastro; o celular liga o ADM só com um desses IDs */
+ /* AJUSTES (01/01/2027) · fuso da planta (Parâmetros) no cadastro do celular: aditivo, só quando preenchido e válido */
+ fusoCel(D){const f=String(((D||{}).parametros||{}).fusoHorario||'').trim();return f&amp;&amp;vacFusoFormatador(f)?{fuso:f}:{}},
  admIds(D){return(D.usuarios||[]).filter(u=>u&amp;&amp;u.ativo!==false&amp;&amp;String(u.perfil||'').toUpperCase()==='ADMIN'&amp;&amp;u.codigo!=null).map(u=>String(u.codigo))},
  /* 23/12/2026 · módulos do Linha por perfil: o que cada perfil vê no app (perfis[].celular = {op,man,ges,chk,cad,enviar}, aditivo; cad na Entrega 5a). Sem o campo, os
     módulos aparecem e só líder, supervisor e administrador enviam checklist. Organiza a tela do celular; não é trava de segurança. */
@@ -10298,7 +10317,7 @@ const MT_APP={
   return{gente:(D.usuarios||[]).filter(at).map(u=>({id:String(u.codigo),n:u.nome||String(u.codigo),t:u.turno||'',p:this.perfilAtual(D,String(u.perfil||''))})).sort((a,b)=>a.n.localeCompare(b.n,'pt-BR')),
    perfis:(D.perfis||[]).filter(at).map(p=>({c:String(p.codigo),n:p.nome||String(p.codigo),celular:this.celPerfil(p)}))}},
  pacoteCad(D){const at=x=>x&amp;&amp;x.ativo!==false,c=this.cfg(D).c,m=this.cfgMan(D);
-  return{a:'linha-cadastro',v:1,id:uid().replace(/[^a-z0-9]/gi,'').slice(-6),op:c.turnos.length&amp;&amp;c.cats.length?c:null,man:m.maqs.length?m:null,meta:{linha:((D.linhas||[]).find(at)||{}).nome||'Linha',geradoEm:new Date().toISOString(),cadRev:D.rev??null,adms:this.admIds(D)},...this.genteCel(D),...this.avisosCel(D)}},
+  return{a:'linha-cadastro',v:1,id:uid().replace(/[^a-z0-9]/gi,'').slice(-6),op:c.turnos.length&amp;&amp;c.cats.length?c:null,man:m.maqs.length?m:null,meta:{linha:((D.linhas||[]).find(at)||{}).nome||'Linha',geradoEm:new Date().toISOString(),cadRev:D.rev??null,adms:this.admIds(D),...this.fusoCel(D)},...this.genteCel(D),...this.avisosCel(D)}},
  /* 1.9.107 · APP-CEL fase 3, parte 2 (28/11/2026; o responsável pediu os quatro itens): o pacote do dia vai por QR para o celular. Tudo vem
     dos exports já publicados (Produção e Iniciativas), sem cálculo novo; o que não foi publicado vai como ausente (null), nunca como zero. */
  /* 3.2.78 · Gestão do Linha (14/12/2026): os últimos 7 dias até ontem com os números já publicados (as funções do relatório: oeePer,
@@ -12735,7 +12754,7 @@ function viewReuniao(m){if(!Reu.dia)Reu.dia=addDays(todayISO(),-1);const D=reuDa
   <span class="seg" id="rRec">${['dia'].concat(tu).map(r=>`<button data-rr="${esc(r)}" class="${Reu.rec===r?'on':''}">${r==='dia'?'Dia':esc(r)}</button>`).join('')}</span><span class="sp"></span>
   <button class="b sm" id="rFoto" title="Guarda os números de agora junto com a pauta">Fotografar números</button>${ib('Fotografar números','Grava os seis números da tela neste instante (OEE, produzido, paradas, gel, waste e ações), com data, hora e quem gravou, junto da pauta deste dia e recorte. Serve para saber com que números a decisão foi tomada, já que os das páginas mudam depois (lançamento atrasado, reimportação do SAP). Não altera nenhuma base; tirar de novo substitui a anterior desta pauta.')}<button class="b sm" id="rRel">PDF · Outlook · texto</button></div>
   <div class="kpis reu-k">${K.map(([l,v,g,s,c])=>`<div class="kpi ${c}"><div class="l">${esc(l)} ${gr(g)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('')}</div>
-  ${P.foto?`<p class="small muted">Fotografia de ${fmtDT(P.foto.em)} por ${esc(P.foto.por||'—')}: ${P.foto.k.map(x=>esc(x[0]+' '+x[1])).join(' · ')}</p>`:''}
+  ${P.foto?`<p class="small muted">Fotografia de ${fmtDT(P.foto.em)} por ${esc(P.foto.por||'—')}: ${P.foto.k.map(x=>esc(x[0]+' '+x[1])).join(' · ')}${Array.isArray(P.foto.parcial)&amp;&amp;P.foto.parcial.length?` · <b id="rFotoParcial">Dia parcial quando a foto foi tirada</b>: ${P.foto.parcial.map(esc).join(' · ')}`:''}</p>`:''}
   ${reuOee7Html(Reu.dia,Reu.rec,gr,rot)}
   <div class="reu-lay" data-vira-de="reuniao|${esc(Reu.dia)}|${esc(Reu.rec)}"><div class="card"><h3>Maiores paradas ${gr(rot)}</h3>${D.par&amp;&amp;D.par.top.length?`<div class="reu-par">${D.par.top.map(x=>{const lb=(x.eq||'?')+' · '+(x.cod||'sem código');return`<div><span>${esc(lb)}<span class="reu-b" style="width:${Math.max(4,Math.round(100*x.min/D.par.top[0].min))}%"></span></span><span class="n">${fmtN(x.min)} min</span><span class="small muted">${x.n}×</span>${typeof vacNovaAcaoBotao==='function'?vacNovaAcaoBotao({titulo:'Reunião: '+lb,origem:{tipo:'reuniao',ref:'reuniao|'+reuChave(Reu.dia,Reu.rec)+'|'+x.eq+'|'+x.cod,resumo:`Reunião de ${fmtD(Reu.dia)} (${rot}) · ${lb} · ${fmtN(x.min)} min em ${x.n}×`,link:vacAquiHref('reuniao='+encodeURIComponent(Reu.dia+'|'+Reu.rec)),foto:{dia:Reu.dia,recorte:rot,minutos:x.min,ocorrencias:x.n,em:nowISO()}},vinculos:[x.eq&amp;&amp;{tipo:'equipamento',cod:x.eq},x.cod&amp;&amp;{tipo:'codigo',cod:x.cod},...[...x.ordens].map(o=>({tipo:'ordem',cod:o}))].filter(Boolean)},'+ Ação','b sm'):''}</div>`}).join('')}</div>`:sd(D.par&amp;&amp;D.par.fora?'Sem dado de paradas para esse dia: '+esc(D.par.motivo)+'.':D.par?'Nenhuma parada apontada '+(Reu.rec==='dia'?'no dia':'no turno')+'.':'O Paradas ainda não publicou eventos (ou a pasta não está conectada).')}
    <p class="small muted">Cada página dona tem o detalhe: <a href="${esc(sysHref(sysP,'aba=eventos'))}">Paradas ›</a> · <a href="${esc(sysHref(sysOf('oee'),'dia='+Reu.dia))}">Produção do dia ›</a>. Waste fica na competência (a KKBC é mensal).</p></div>
@@ -12754,7 +12773,8 @@ function viewReuniao(m){if(!Reu.dia)Reu.dia=addDays(todayISO(),-1);const D=reuDa
   if(!q){toast('Diga o que fazer na ação.',1);return}if(pz===null){toast('Prazo inválido: essa data não existe.',1);return}
   const pe=rs?vacPessoa.deTexto(rs):{id:'',nome:''},a={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),oque:q.slice(0,200),resp:(pe.nome||rs).slice(0,80),respId:pe.id||'',prazo:pz||null,por:user(),em:nowISO()};   /* ADM-01 (consultoria QA, 20/12/2026): pessoa pelo ID do cadastro (contrato 8); nome ambíguo ou não cadastrado fica sem ID, para confirmação */
   return reuGravarLimpa([r.querySelector('.reu-aq'),r.querySelector('.reu-ar'),dt],'Reunião: ação'+reuTit(q),R=>{const x=reuItem(R,id);x.acoes=x.acoes||[];x.acoes.push(a)}).then(()=>{Store.confirmar('Ação gravada na reunião; Iniciativas cria ao abrir.');App.refaz()})}));
- $('#rFoto').onclick=e=>umaVez(e.currentTarget,()=>{const k=K.map((x,i)=>[x[0]+' ('+x[2]+')',x[1]+(i===0&amp;&amp;ateR?' ('+ateR+')':'')]);const por=user();return reuGravar('Reunião: fotografia',R=>{R.foto={em:nowISO(),por,k}}).then(()=>{Store.confirmar('Números fotografados com a pauta.');App.refaz()})});
+ $('#rFoto').onclick=e=>umaVez(e.currentTarget,()=>{const k=K.map((x,i)=>[x[0]+' ('+x[2]+')',x[1]+(i===0&amp;&amp;ateR?' ('+ateR+')':'')]);const por=user(),parcial=[ateR&amp;&amp;'Produção: '+ateR,D.par&amp;&amp;D.par.parcial&amp;&amp;'Paradas: '+D.par.parcial.replace(/^parcial: /,'')].filter(Boolean);   /* AJUSTES (01/01/2027) · a foto guarda que o dia era parcial, com o motivo; campo só quando havia algo parcial */
+  return reuGravar('Reunião: fotografia',R=>{R.foto={em:nowISO(),por,k,...(parcial.length?{parcial}:{})}}).then(()=>{Store.confirmar('Números fotografados com a pauta.');App.refaz()})});
  $('#rRel').onclick=()=>Report.open({titulo:'Reunião diária · '+fmtD(Reu.dia)+(Reu.rec==='dia'?'':' · '+Reu.rec),subtitulo:"Administração",periodo:fmtD(Reu.dia),arquivo:'Reuniao_'+Reu.dia+(Reu.rec==='dia'?'':'_'+Reu.rec),
   blocos:[{tipo:'kpis',titulo:'Números (cada um com a sua granularidade)',itens:K.map(comData).map(([l,v,g,s,c])=>[l+' · '+g,v,s,c])},
    {tipo:'tabela',titulo:'Maiores paradas',cab:['Equipamento · código','Minutos','Ocorrências'],linhas:D.par&amp;&amp;D.par.fora?[['Sem dado de paradas para esse dia ('+D.par.motivo+')','—','—']]:(D.par?D.par.top:[]).map(x=>[(x.eq||'?')+' · '+(x.cod||'sem código'),fmtN(x.min),String(x.n)])},
@@ -16621,7 +16641,7 @@ const Actions = (() => {
   }
   /* produção e catálogo do dia (modo Dia); guardados mesmo quando o dia muda de modo */
   function setLancDia(dayId, field, value) {
-    if (typeof vacPode === 'function' &amp;&amp; !vacPode('oee', 'lancar')) throw new Error('Seu perfil não permite lançar na Produção.');
+    exigeLancar();
     if (!['good', 'catalogId'].includes(field)) throw new Error('Campo inválido.');
     if (field === 'good' &amp;&amp; value != null &amp;&amp; (!isFinite(value) || value < 0)) throw new Error('Produção do dia inválida.');
     if (field === 'good') confereTela('l|' + dayId, 'Produção do dia', b => { const d = b.productionDays.find(x => x.id === dayId); return d.lancDia ? d.lancDia.good : null; }, value, v => v == null ? 'vazio' : fq(v));
@@ -16634,7 +16654,7 @@ const Actions = (() => {
   }
   /* GEL-DIA-PRODUCAO (A10) · resposta "sem scrap de gel neste dia" do dia lançado pelo total (campo aditivo lancDia.gel; desmarcar tira o campo) */
   function setGelDia(dayId, sem) {
-    if (typeof vacPode === 'function' &amp;&amp; !vacPode('oee', 'lancar')) throw new Error('Seu perfil não permite lançar na Produção.');
+    exigeLancar();
     Store.mutate((db, audit) => {
       const d = dayById(db, dayId); assertEditable(d);
       if (sem) { const m = GelDia.diaEstado(d).motivo; if (m) throw regra(m); }   /* outra estação pesou ou fechou: sai da fila com o motivo, sem travar o resto */
@@ -17068,9 +17088,17 @@ const Actions = (() => {
     return dd;
   }
   const EXCLUIDO = 'Este registro foi excluído noutra estação. Feche e confira a lista.';
+  /* AJUSTES (01/01/2027) · paradas em "Rever lançamento": só quem confere e fecha turnos (Líder, Supervisor...) edita, e a auditoria leva a origem.
+     A permissão é conferida aqui, antes da gravação; dentro dela fica só a regra do turno fechado, que vale também se a gravação for reaplicada. */
+  const REVER = 'Rever lançamento';
+  const podeRever = () => { const p = fn => typeof vacPodeAqui === 'function' ? vacPodeAqui(fn) : typeof vacPode !== 'function' || vacPode('oee', fn); return !!p('lancar') &amp;&amp; !!p('fechar'); };
+  const assertRever = () => { if (!podeRever()) throw new Error('Editar paradas em Rever lançamento é para quem confere e fecha turnos, como o Líder. Nada foi gravado.'); };
+  const turnoFechadoDe = (d, e) => d.shifts.find(ps => ps.status === 'fechado' &amp;&amp; ps.intervals.some(i => !i.deleted &amp;&amp; (e.start != null ? U.overlap(e.start, e.end, i.start, i.end) > 0 : e.intervalId === i.id)));
+  const assertReverTurno = (d, ...evs) => { for (const e of evs) { const ps = e &amp;&amp; turnoFechadoDe(d, e); if (ps) throw regra(`O ${ps.snap.name} está fechado. Reabra o turno para mudar a parada.`); } };
   function saveEvent(dayId, data0) {
+    const rever = data0._rever === true; if (rever) assertRever();
     return Store.mutate((db, audit) => {
-      const d = dayById(db, dayId); assertEditable(d);
+      const d = dayById(db, dayId); assertEditable(d); if (rever) assertReverTurno(d, d.events.find(e => e.id === data0.id), data0);
       const ev0 = data0.id &amp;&amp; data0._visto ? d.events.find(e => e.id === data0.id) : null;
       const data = ev0 ? mesclarEvento(ev0, data0) : data0;
       const errs = validateEvent(db, d, data, data.id);
@@ -17081,9 +17109,9 @@ const Actions = (() => {
       if (data.id) {
         ev = d.events.find(e => e.id === data.id);
         if (!ev || ev.deleted) throw new Error('Esta parada foi excluída noutra estação. Feche e confira a lista de paradas.');   /* PROD-CONF: nada é gravado numa parada excluída */
-        const before = JSON.stringify({ c: ev.codeId, s: ev.start, e: ev.end, m: ev.minutes, n: ev.note });
+        const foto = () => JSON.stringify({ c: ev.codeId, s: ev.start, e: ev.end, m: ev.minutes, n: ev.note, ...(rever ? { q: ev.equipmentId || null, i: ev.intervalId || null } : {}) }), before = foto();
         Object.assign(ev, fields); touch(ev);
-        audit({ action: 'edição', entity: 'parada', entityId: ev.id, before, after: JSON.stringify({ c: ev.codeId, s: ev.start, e: ev.end, m: ev.minutes, n: ev.note }) });
+        audit({ action: 'edição', entity: 'parada', entityId: ev.id, before, after: foto(), ...(rever ? { origin: REVER } : {}) });
       } else {
         ev = { id: (Store.S.lote &amp;&amp; data0._id) || uid('ev'), ...fields, manual: data.start == null, ...Model.meta(by()) };   /* reaplicação: o ID da guardada (reaplicar de novo não repete) */
         d.events.push(ev);
@@ -17109,13 +17137,14 @@ const Actions = (() => {
     });
   }
   /* PROD-CONF: com o que a tela mostrava (visto), a exclusão não passa por cima de uma mudança da outra estação; o antes vai para a auditoria */
-  function deleteEvent(dayId, evId, reason, visto, tipo) {
+  function deleteEvent(dayId, evId, reason, visto, tipo, rever) {
+    if (rever) assertRever();
     Store.mutate((db, audit) => { const d = dayById(db, dayId); assertEditable(d); const ev = d.events.find(e => e.id === evId);
-      if (!ev) throw new Error(EXCLUIDO); if (ev.deleted) return;
+      if (!ev) throw new Error(EXCLUIDO); if (ev.deleted) return; if (rever) assertReverTurno(d, ev);
       const t = tipo || (ev.nivel === 'dia' ? 'dia' : ev.abono ? 'abono' : 'parada'), agora = vistoReg(t, ev);
       if (visto) { const nv = (o, g) => JSON.stringify(g.map(k => o[k] === '' || o[k] == null ? null : o[k])), dif = GRUPOS_REG[t].filter(g => nv(visto, g) !== nv(agora, g)).map(g => g[0]);
         if (dif.length) { const e = new Error(`Outra pessoa mudou este registro depois que você o abriu (${dif.map(k => ROT_EV[k] || k).join(', ')}). Confira o que ela gravou antes de excluir.`); e.choque = dif; throw e; } }
-      ev.deleted = true; touch(ev); touch(d); audit({ action: 'exclusão lógica', entity: t === 'abono' || ev.abono ? 'abono' : 'parada', entityId: ev.id, before: JSON.stringify(agora), reason }); }   /* PROD-CONF-MENOR: abono do dia é abono */, { backup: true, backupReason: 'exclusão' });
+      ev.deleted = true; touch(ev); touch(d); audit({ action: 'exclusão lógica', entity: t === 'abono' || ev.abono ? 'abono' : 'parada', entityId: ev.id, before: JSON.stringify(agora), reason, ...(rever ? { origin: REVER } : {}) }); }   /* PROD-CONF-MENOR: abono do dia é abono */, { backup: true, backupReason: 'exclusão' });
   }
 
   /* ---------- abonos e turno sem produção ---------- */
@@ -17834,7 +17863,7 @@ const Actions = (() => {
     return db.sqdcp;
   }
   function setShiftSQDCP(dayId, psId, valor) {
-    if (typeof vacPode === 'function' &amp;&amp; !vacPode('oee', 'lancar')) throw new Error('Seu perfil não permite lançar na Produção.');
+    exigeLancar();
     const dados = SQDCPModelo.validarTurno(valor);
     const diaAtual = Store.S.db &amp;&amp; Store.S.db.productionDays.find(d => d.id === dayId &amp;&amp; !d.deleted);
     const turnoAtual = diaAtual &amp;&amp; diaAtual.shifts.find(p => p.id === psId &amp;&amp; !p.deleted);
@@ -17855,7 +17884,7 @@ const Actions = (() => {
   }
   /* LANC-03 (item 3.1) · Segurança e qualidade do dia (modo Dia): mesmo modelo do turno, em day.sqdcpDia, com o turno opcional por ocorrência */
   function setDaySQDCP(dayId, valor) {
-    if (typeof vacPode === 'function' &amp;&amp; !vacPode('oee', 'lancar')) throw new Error('Seu perfil não permite lançar na Produção.');
+    exigeLancar();
     const dados = SQDCPModelo.validarTurno(valor);
     for (const k of ['acidente', 'qn']) if (dados[k] &amp;&amp; dados[k].resposta === 'sim' &amp;&amp; valor[k] &amp;&amp; valor[k].turno) dados[k].turno = String(valor[k].turno).slice(0, 60);
     const diaAtual = Store.S.db &amp;&amp; Store.S.db.productionDays.find(d => d.id === dayId &amp;&amp; !d.deleted);
@@ -17911,7 +17940,14 @@ const Actions = (() => {
     });
   }
 
-  return { GRUPOS_REG, saveEventosJuntos, confereTela, vistoReg, vistoRegApos, vistoEvento, vistoAposChoque, prepararDia, importarTurno, paradaCelular, paradasCelular, setScrapDescartes, shiftScheduleDiff, applyShiftSchedule, recalcClosedSchedule, setShiftSQDCP, setDaySQDCP, setSQDCPVaga, setSQDCPP, setSQDCPManual, createDay, setDayField, setDayStatus, scrapModeImpact, setScrapMode, setModoLanc, viradaImpede, setLancDia, setGelDia, saveEventoDia, deleteDay, setShiftField, setScrapCatalogo, setIv, editIntervalTimes, splitInterval, addInterval, deleteInterval, restoreDefaultIntervals, lancarTotal, voltarHoraAHora, reapplyTargets, validateEvent, saveEvent, deleteEvent, saveAbono, setShiftOff, setGoods, closingCheck, submitShift, returnShift, closeShift, closeDay, reopen, upsertConfig, setStatusConfig, endTarget, setSettings, importTargets, importRelatorio, importParadas, logExport, logExportDe, loadDemo, impactSnap, planLocked, savePlan, setPlanDay, setDayOff, startProduction, moveDay, setPlanWorkdays, importPlans, setPlanOrder, fillOrdersFromProduction, acceptOrderApurado, savePanelView, deletePanelView, saveReportNote };
+  /* PROD-PERMISSAO-ACAO (01/01/2027) · a permissão vale na ação, não só na tela: cada lançamento confere aqui, na entrada, antes de mexer na base.
+     A reaplicação da fila (Store.S.lote) não passa pela conferência: o que já foi aceito de quem podia continua valendo com outro perfil na tela. */
+  const PERM = { lancar: 'setScrapMode setModoLanc setLancDia setGelDia saveEventoDia setShiftField setScrapCatalogo setScrapDescartes setIv editIntervalTimes splitInterval addInterval deleteInterval restoreDefaultIntervals lancarTotal voltarHoraAHora saveEvent saveEventosJuntos deleteEvent saveAbono setShiftOff setGoods setShiftSQDCP setDaySQDCP setDayOff startProduction',
+    'lancar fechar': 'setDayField setDayStatus submitShift applyShiftSchedule reapplyTargets', 'lancar importar': 'createDay importarTurno paradaCelular paradasCelular', 'lancar excluir': 'moveDay', 'lancar configurar': 'setSQDCPVaga setSQDCPP setSQDCPManual',
+    fechar: 'closeShift closeDay returnShift reopen recalcClosedSchedule', excluir: 'deleteDay', importar: 'importTargets importRelatorio importParadas', 'lancar importar configurar': 'savePlan setPlanDay setPlanWorkdays setPlanOrder fillOrdersFromProduction acceptOrderApurado importPlans' };
+  const exigeLancar = (fns = 'lancar') => { if (Store.S.lote || typeof vacPodeAqui !== 'function' || fns.split(' ').some(fn => vacPodeAqui(fn))) return; throw new Error(typeof vacSemSessao === 'function' &amp;&amp; vacSemSessao() ? 'Entre com o seu ID e a sua senha para lançar na Produção. Nada foi gravado.' : 'Seu perfil não permite lançar na Produção. Nada foi gravado.'); };
+  const comPermissao = (A, M = PERM) => { for (const [fns, L] of Object.entries(M)) for (const n of L.split(' ')) { const f = A[n]; A[n] = (...a) => { exigeLancar(fns); return f(...a); }; } return A; };
+  return comPermissao({ exigeLancar, comPermissao, podeRever, turnoFechadoDe, GRUPOS_REG, saveEventosJuntos, confereTela, vistoReg, vistoRegApos, vistoEvento, vistoAposChoque, prepararDia, importarTurno, paradaCelular, paradasCelular, setScrapDescartes, shiftScheduleDiff, applyShiftSchedule, recalcClosedSchedule, setShiftSQDCP, setDaySQDCP, setSQDCPVaga, setSQDCPP, setSQDCPManual, createDay, setDayField, setDayStatus, scrapModeImpact, setScrapMode, setModoLanc, viradaImpede, setLancDia, setGelDia, saveEventoDia, deleteDay, setShiftField, setScrapCatalogo, setIv, editIntervalTimes, splitInterval, addInterval, deleteInterval, restoreDefaultIntervals, lancarTotal, voltarHoraAHora, reapplyTargets, validateEvent, saveEvent, deleteEvent, saveAbono, setShiftOff, setGoods, closingCheck, submitShift, returnShift, closeShift, closeDay, reopen, upsertConfig, setStatusConfig, endTarget, setSettings, importTargets, importRelatorio, importParadas, logExport, logExportDe, loadDemo, impactSnap, planLocked, savePlan, setPlanDay, setDayOff, startProduction, moveDay, setPlanWorkdays, importPlans, setPlanOrder, fillOrdersFromProduction, acceptOrderApurado, savePanelView, deletePanelView, saveReportNote });
 })();
 
 
@@ -19574,6 +19610,8 @@ function confirmaTarde(op, be, texto) {
     if (tem(S.confirmadas)) { clearInterval(t); toast(texto); } else if (tem(S.ops)) fora = 0; else if (++fora > 5) clearInterval(t);
   }, 1000);
 }
+/* ação do servidor com aviso: só anuncia o que a base confirmou (ok pode ser função do resultado) */
+async function runBase(fn, oQue, art, ok) { const mg = marcaGravacao(), r = await run(() => [fn()]); if (!r) return; await avisaGravacao(mg, oQue, art, typeof ok === 'function' ? ok(r[0]) : ok, prazo10()); return r[0]; }
 let modalStack = [];
 function modal(title, body, foot, onMount, opts = {}) {
   const ov = document.createElement('div'); ov.className = 'overlay';
@@ -20206,11 +20244,13 @@ function offerPending(p) {
   let decidiu = false;
   modal('Alterações não gravadas encontradas', `<p data-vac-pend-de>Feitas por <b>${esc(Store.quemGuardou(p) || 'pessoa não identificada')}</b>.</p><p>Este navegador guardou alterações de <b>${U.brDT(p.at)}</b> que não chegaram à base da pasta (versão de origem ${p.baseVersion}; base atual ${Store.S.baseVersion}${p.n ? '; ' + p.n + ' alteração(ões)' : ''}).</p>${p.donoIncerto ? '<p class="small" data-vac-pend-dono>Este navegador não informa se a aba que guardou estas alterações ainda está aberta. Gravar aqui não apaga a cópia dela até a gravação ser confirmada.</p>' : ''}${p.mode === 'pasta' &amp;&amp; p.baseId &amp;&amp; Store.S.db &amp;&amp; Store.S.db.baseId &amp;&amp; p.baseId !== Store.S.db.baseId ? '<p class="ferr" data-vac-pend-outra><b>Elas foram feitas sobre outra base</b>, não a que está agora em 00. Bases (a base da pasta foi trocada). Não são gravadas nesta: exporte para conferir e redigitar, ou ponha a base original de volta na pasta e conecte de novo.</p>' : ''}${p.mode !== 'pasta' ? '<p class="ferr" data-vac-pend-local>Elas foram feitas só neste navegador, sem a pasta' + (p.pasta ? ' (a última pasta era <b>' + esc(p.pasta) + '</b>)' : '') + ', e não partiram da base da pasta: não são gravadas nela. Exporte as alterações para conferir e lançar de novo, ou descarte.</p>' + pendLista(p) : (p.baseId &amp;&amp; Store.S.db &amp;&amp; p.baseId !== Store.S.db.baseId) || (p.pastaId &amp;&amp; Store.S.backend &amp;&amp; Store.S.backend.pastaId &amp;&amp; p.pastaId !== Store.S.backend.pastaId) ? `<p class="ferr" data-vac-pend-outra>Elas são de outra ${p.baseId &amp;&amp; Store.S.db &amp;&amp; p.baseId !== Store.S.db.baseId ? 'base' : 'pasta'}${p.pasta ? ' (' + esc(p.pasta) + ')' : ''}: a pasta foi trocada antes de a gravação terminar. Não são gravadas nesta pasta e continuam guardadas para a de origem. Exporte as alterações, ou volte à pasta de origem para gravá-las.</p>` + pendLista(p) : Store.guardadaInteira(p) ? '<p data-vac-pend-inteira>É a <b>importação da base JSON</b>, que substitui a base inteira. Gravar agora lê a pasta, copia a base para os backups e grava a importada. Se outra estação gravou depois da importação, a página mostra o que mudou e pergunta antes.</p>' : Store.pendenteCompativel(p) ? '<p>A base não mudou desde então: as alterações podem ser gravadas com segurança.</p>' + pendLista(p) : `<p class="ferr" data-vac-pend-mudou>A base mudou desde então (última gravação: ${esc((Store.S.db &amp;&amp; Store.S.db.lastModifiedBy) || '—')}, ${U.brDT(Store.S.db &amp;&amp; Store.S.db.lastModifiedAt)}). Gravar agora poderia apagar o que foi gravado depois; exporte as alterações e confira manualmente.</p>` + pendLista(p)}`,
     `<button class="btn" id="pDl">${I.down} Exportar alterações</button><button class="btn danger" id="pDisc">Descartar</button>${Store.pendenteCompativel(p) || Store.guardadaInteira(p) ? '<button class="btn primary" id="pApply">Gravar agora</button>' : Store.S.mode === 'pasta' &amp;&amp; !(p.baseId &amp;&amp; Store.S.db &amp;&amp; Store.S.db.baseId &amp;&amp; p.baseId !== Store.S.db.baseId) ? '<button class="btn primary" id="pReap">Reaplicar na base da pasta</button>' : ''}`, (el, close) => {
-      const rp = el.querySelector('#pReap'); if (rp) rp.onclick = () => { decidiu = true; close(); reaplicarModal(p); };   /* PROD-ABRE-REAPLICAR: cancelar a lista não decide; a guardada continua */
+      /* AJUSTES (01/01/2027) · a fila é de quem lançou: quem só consulta não grava nem descarta a alteração guardada; ela continua aqui */
+      const barrado = () => { if (['lancar', 'fechar', 'importar', 'excluir', 'configurar'].some(fn => vacPodeAqui(fn))) return false; toast((vacSemSessao() ? 'Entre com o seu ID e a sua senha' : 'Seu perfil não permite gravar na Produção') + '. As alterações continuam guardadas neste navegador para quem as fez.', true); return true; };
+      const rp = el.querySelector('#pReap'); if (rp) rp.onclick = () => { if (barrado()) return; decidiu = true; close(); reaplicarModal(p); };   /* PROD-ABRE-REAPLICAR: cancelar a lista não decide; a guardada continua */
       el.querySelector('#pDl').onclick = () => download(`alteracoes-pendentes_${U.stamp()}.json`, JSON.stringify(p.db));
-      el.querySelector('#pDisc').onclick = async () => { if (await confirmDlg('Descartar alterações?', 'As alterações guardadas neste navegador serão apagadas.', 'Descartar', true)) { decidiu = true; await Store.discardPending(p); close(); toast('Alterações locais descartadas.'); } };
+      el.querySelector('#pDisc').onclick = async () => { if (barrado()) return; if (await confirmDlg('Descartar alterações?', 'As alterações guardadas neste navegador serão apagadas.', 'Descartar', true)) { decidiu = true; await Store.discardPending(p); close(); toast('Alterações locais descartadas.'); } };
       /* PROD-PEND-PASTA (P2-F): "gravadas" só com a gravação confirmada */
-      const ap = el.querySelector('#pApply'); if (ap) ap.onclick = async () => { decidiu = true; close(); const r = await run(async () => { const visto = Store.guardadaInteira(p) ? await confereImportacao(p, 'guardada neste navegador') : ''; return visto === null ? 'nao' : Store.applyPending(p, { visto }); }); if (r === 'applied') toast(p.inteira ? 'Base importada.' : 'Alterações gravadas.'); else if (r === 'outra-pasta') toast('A base foi importada na pasta em que a gravação começou. A pasta conectada mudou: a tela mostra a pasta nova.'); else if (r === 'pendente') toast('As alterações ainda não foram gravadas: continuam guardadas neste navegador e a gravação é tentada de novo.'); render(); };
+      const ap = el.querySelector('#pApply'); if (ap) ap.onclick = async () => { if (barrado()) return; decidiu = true; close(); const r = await run(async () => { const visto = Store.guardadaInteira(p) ? await confereImportacao(p, 'guardada neste navegador') : ''; return visto === null ? 'nao' : Store.applyPending(p, { visto }); }); if (r === 'applied') toast(p.inteira ? 'Base importada.' : 'Alterações gravadas.'); else if (r === 'outra-pasta') toast('A base foi importada na pasta em que a gravação começou. A pasta conectada mudou: a tela mostra a pasta nova.'); else if (r === 'pendente') toast('As alterações ainda não foram gravadas: continuam guardadas neste navegador e a gravação é tentada de novo.'); render(); };
     }, { sticky: true, onClose: () => { if (!decidiu) Store.guardarFechada(p).then(ok => ok &amp;&amp; toast(`As alterações não gravadas continuam guardadas neste navegador: voltam a ser oferecidas quando ${p.mode !== 'pasta' ? 'uma pasta' : 'esta pasta'} for conectada.`), e => console.warn('pendência', e)); } });   /* r3 (juiz): fechar no X não decide */
 }
 /* PROD-ABRE-REAPLICAR (25/12/2026): reaplicar a guardada item a item sobre a base da pasta. Uma janela: o que entra sozinho, o que mudou na
@@ -21437,13 +21477,13 @@ function eventModal(day, evId, ivId, opts = {}) {
       const data = () => {
         const s = tm(el.querySelector('#eS').value); let e = tm(el.querySelector('#eE').value); if (s != null &amp;&amp; e != null &amp;&amp; e < s) e += 1440;
         mode = getPair().mode || 'm';
-        return { id: ev ? ev.id : null, _visto: visto, codeId: el.querySelector('#eCode').value, start: mode === 't' ? s : null, end: mode === 't' ? e : null, minutes: mode === 'm' ? +el.querySelector('#eM').value : null, intervalId: mode === 'm' ? el.querySelector('#eIv').value : null, equipmentId: el.querySelector('#eEq').value, prevCatalogId: el.querySelector('#ePrev').value, nextCatalogId: el.querySelector('#eNext').value, note: el.querySelector('#eNote').value.trim() };
+        return { id: ev ? ev.id : null, _visto: visto, ...(opts.rever ? { _rever: true } : {}), codeId: el.querySelector('#eCode').value, start: mode === 't' ? s : null, end: mode === 't' ? e : null, minutes: mode === 'm' ? +el.querySelector('#eM').value : null, intervalId: mode === 'm' ? el.querySelector('#eIv').value : null, equipmentId: el.querySelector('#eEq').value, prevCatalogId: el.querySelector('#ePrev').value, nextCatalogId: el.querySelector('#eNext').value, note: el.querySelector('#eNote').value.trim() };
       };
       const ok = el.querySelector('#eOk');
       if (ok) ok.onclick = () => {
         const x = data(); const errs = Actions.validateEvent(d, day, x, x.id);
         if (errs.length) { el.querySelector('#eErr').innerHTML = `<ul class="msgs">${errs.map(m => `<li class="erro">${I.x}<span>${esc(m)}</span></li>`).join('')}</ul>`; return; }
-        try { Actions.saveEvent(day.id, x); close(); toast('Parada registrada.'); }
+        try { Actions.saveEvent(day.id, x); close(); toast('Parada registrada.'); if (opts.aoGravar) opts.aoGravar(); }
         catch (e) {
           if (e &amp;&amp; e.choque &amp;&amp; ev) {   /* PROD-CONF: fica aberto com o digitado; a próxima gravação parte do que a outra pessoa gravou */
             const fd = db().productionDays.find(z => z.id === day.id), fe = fd &amp;&amp; fd.events.find(z => z.id === ev.id);
@@ -21454,7 +21494,7 @@ function eventModal(day, evId, ivId, opts = {}) {
         }
         App.nextFocus = ivId ? 'g-' + ivId : null;
       };
-      const del = el.querySelector('#eDel'); if (del) del.onclick = async () => { const r = await askReason('Excluir parada', 'A parada fica marcada como excluída (exclusão lógica) e a ação vai para a auditoria.', ['lançada por engano', 'duplicada', 'horário errado', 'outro']); if (r) { close(); run(() => Actions.deleteEvent(day.id, ev.id, r, visto, 'parada'), 'Parada excluída.'); } };
+      const del = el.querySelector('#eDel'); if (del) del.onclick = async () => { const r = await askReason('Excluir parada', 'A parada fica marcada como excluída (exclusão lógica) e a ação vai para a auditoria.', ['lançada por engano', 'duplicada', 'horário errado', 'outro']); if (r) { close(); run(() => Actions.deleteEvent(day.id, ev.id, r, visto, 'parada', !!opts.rever), 'Parada excluída.').then(() => { if (opts.aoGravar) opts.aoGravar(); }); } };
     });
 }
 
@@ -22318,11 +22358,12 @@ const Exporter = {
     const r4 = v => v == null || !isFinite(v) ? null : Math.round(v * 1e6) / 1e6;
     const T = {};
     T['Resumo'] = [['data', 'dia_semana', 'semana', 'linha', 'status', 'origem', 'producao_boa', 'meta_operacional', 'meta_diaria_oficial', 'capacidade_planejada', 'atendimento', 'oee', 'oee_meta', 'disponibilidade', 'performance', 'qualidade', 'scrap', 'scrap_pct', 'tempo_bruto_min', 'descontado_min', 'tempo_liquido_min', 'parada_D_min', 'parada_P_min', 'perdas_min', 'pph_real', 'pph_nominal', 'cobertura', 'id_dia']];
-    T['Turnos'] = [['data', 'turno', 'id_turno_lancado', 'status', 'catalogos', 'tempo_bruto_min', 'descontado_min', 'tempo_liquido_min', 'extra_min', 'producao_boa', 'scrap', 'producao_processada', 'capacidade', 'meta_operacional', 'oee', 'oee_meta', 'disponibilidade', 'performance', 'qualidade', 'parada_min', 'fechado_por', 'fechado_em', 'observacao']];
-    T['Hora a hora'] = [['data', 'turno', 'inicio', 'fim', 'minutos', 'catalogo', 'pph', 'oee_meta', 'meta_decimal', 'meta_original', 'descontado_min', 'meta_ajustada', 'origem_meta', 'compensada', 'producao_boa', 'acumulado', 'meta_acumulada', 'desvio', 'desvio_acumulado', 'atendimento', 'paradas_min', 'tipo', 'observacao', 'id_intervalo']];
-    T['Paradas'] = [['data', 'turnos', 'inicio', 'fim', 'minutos', 'codigo', 'tipo', 'categoria', 'subcategoria', 'planejada', 'impacto', 'equipamento', 'catalogo', 'catalogo_anterior', 'catalogo_seguinte', 'atravessa_intervalos', 'atravessa_turnos', 'observacao', 'registrado_por', 'registrado_em', 'id_parada']];
-    T['Scrap'] = [['data', 'modo', 'turno', 'scrap_pecas', 'producao_boa', 'producao_processada', 'scrap_pct', 'qualidade']];
+    T['Turnos'] = [['data', 'turno', 'id_turno_lancado', 'status', 'catalogos', 'tempo_bruto_min', 'descontado_min', 'tempo_liquido_min', 'extra_min', 'producao_boa', 'scrap', 'producao_processada', 'capacidade', 'meta_operacional', 'oee', 'oee_meta', 'disponibilidade', 'performance', 'qualidade', 'parada_min', 'fechado_por', 'fechado_em', 'observacao', 'turno_codigo']];
+    T['Hora a hora'] = [['data', 'turno', 'inicio', 'fim', 'minutos', 'catalogo', 'pph', 'oee_meta', 'meta_decimal', 'meta_original', 'descontado_min', 'meta_ajustada', 'origem_meta', 'compensada', 'producao_boa', 'acumulado', 'meta_acumulada', 'desvio', 'desvio_acumulado', 'atendimento', 'paradas_min', 'tipo', 'observacao', 'id_intervalo', 'turno_codigo']];
+    T['Paradas'] = [['data', 'turnos', 'inicio', 'fim', 'minutos', 'codigo', 'tipo', 'categoria', 'subcategoria', 'planejada', 'impacto', 'equipamento', 'catalogo', 'catalogo_anterior', 'catalogo_seguinte', 'atravessa_intervalos', 'atravessa_turnos', 'observacao', 'registrado_por', 'registrado_em', 'id_parada', 'turnos_codigo', 'equipamento_codigo']];
+    T['Scrap'] = [['data', 'modo', 'turno', 'scrap_pecas', 'producao_boa', 'producao_processada', 'scrap_pct', 'qualidade', 'turno_codigo']];
     T['Segurança e QN'] = SQDCPModelo.tabela([...new Set(days.map(x=>x.lineId))].flatMap(l=>days.filter(x=>x.lineId===l).flatMap(day=>SQDCPModelo.linhas(d,day.date,day.date,l,App.filters.shiftId||'',Engine,U))));
+    const codT = ps => String((ps &amp;&amp; ps.snap &amp;&amp; ps.snap.code) || '');   /* AJUSTES (01/01/2027) · código do turno e da máquina em coluna própria, no fim, sem mudar as que já existem */
     T['Qualidade do apontamento'] = [['data', 'perda_total_min', 'apontado_min', 'sem_explicacao_min', 'cobertura', 'divergencia_min', 'divergencia_pct', 'cascata_fecha', 'situacao', 'diagnostico']];
     for (const day of days) {
       const res = Engine.computeDay(d, day), r = res.r, vazio = Engine.semLancamento(res);   /* N-OEE: dia (ou turno) sem lançamento sai em branco nas medidas, nunca zero */
@@ -22336,16 +22377,16 @@ const Exporter = {
         const s = sr.r, cats = sr.ps.summary ? sr.ps.summary.segments.map(x => x.catalogId ? catName(x.catalogId) : famCode(x.familyId)).join('+') : [...new Set(res.flat.filter(f => f.ps === sr.ps).map(f => catName(f.cat)))].join('+');
         const conhecido = !sr.porDia &amp;&amp; (diario ? scrapDiaConhecido &amp;&amp; sr.scrapAllocated : sr.agg.scrapKnown);
         const sc = conhecido ? r4(s.scrap) : null, proc = conhecido ? r4(s.processed) : null, q = conhecido ? r4(s.Q) : null, branco = vazio || Engine.turnoSemLancamento(res, sr);
-        T['Turnos'].push([day.date, sr.ps.snap.name, sr.ps.id, [sr.ps.status, branco ? '' : notaOee(s), !branco &amp;&amp; paradaNota(s) ? `${U.fmt(paradaTot(s))} min de parada · ${paradaNota(s)}` : ''].filter(Boolean).join(' · '), cats, ...(branco ? Array(15).fill(null) : [s.grossMin, s.deductMin, s.netMin, s.extraMin, s.good, sc, proc, r4(s.cap), r4(s.metaOp), r4(s.oee), r4(s.oeeTarget), r4(s.D), r4(s.P), q, s.aMin + s.pMin]), sr.ps.closing ? sr.ps.closing.by : '', sr.ps.closing ? sr.ps.closing.at : '', sr.ps.note || '']);
-        if (!diario &amp;&amp; !sr.porDia) T['Scrap'].push([day.date, 'por turno', sr.ps.snap.name, sc, branco ? null : s.good, branco ? null : proc, conhecido ? r4(s.scrapPct) : null, q]);
+        T['Turnos'].push([day.date, sr.ps.snap.name, sr.ps.id, [sr.ps.status, branco ? '' : notaOee(s), !branco &amp;&amp; paradaNota(s) ? `${U.fmt(paradaTot(s))} min de parada · ${paradaNota(s)}` : ''].filter(Boolean).join(' · '), cats, ...(branco ? Array(15).fill(null) : [s.grossMin, s.deductMin, s.netMin, s.extraMin, s.good, sc, proc, r4(s.cap), r4(s.metaOp), r4(s.oee), r4(s.oeeTarget), r4(s.D), r4(s.P), q, s.aMin + s.pMin]), sr.ps.closing ? sr.ps.closing.by : '', sr.ps.closing ? sr.ps.closing.at : '', sr.ps.note || '', codT(sr.ps)]);
+        if (!diario &amp;&amp; !sr.porDia) T['Scrap'].push([day.date, 'por turno', sr.ps.snap.name, sc, branco ? null : s.good, branco ? null : proc, conhecido ? r4(s.scrapPct) : null, q, codT(sr.ps)]);
       }
       if (diario) T['Scrap'].push([day.date, 'total diário', 'dia', scDia, r.good, scrapDiaConhecido &amp;&amp; !vazio ? r4(r.processed) : null, pctDia, qDia]);
-      for (const f of res.flat) T['Hora a hora'].push([day.date, f.ps.snap.name, U.hhmm(f.iv.start), U.hhmm(f.iv.end), f.min, catName(f.cat), f.pph || null, r4(f.oeeT), r4(f.metaAdjDec), f.metaOrigOp, f.deduct, f.metaOp, f.metaSrc, f.compensated ? 'sim' : '', f.good, f.cumGood, vazio ? null : f.cumMetaAdj, f.devHour, f.devCum, r4(f.attain), f.a + f.p + f.deduct, f.iv.kind, f.iv.note || '', f.iv.id]);
-      for (const e of Engine.eventsIn(d, [day])) T['Paradas'].push([day.date, e.shifts.join('+'), e.ev.start != null ? U.hhmm(e.ev.start) : '', e.ev.end != null ? U.hhmm(e.ev.end) : '', e.minutes, e.code.code || '', e.code.name, e.code.category, e.code.subcategory || '', e.code.planned ? 'sim' : 'não', ({ deduct: 'desconta planejado', a: 'Disponibilidade', p: 'Performance', info: 'informativo' })[e.bucket], e.equipment ? e.equipment.name : '', catName(e.catalogId), catName(e.ev.prevCatalogId), catName(e.ev.nextCatalogId), e.crossInterval ? 'sim' : '', e.crossShift ? 'sim' : '', e.ev.note || '', e.ev.createdBy || '', e.ev.createdAt || '', e.ev.id]);
+      for (const f of res.flat) T['Hora a hora'].push([day.date, f.ps.snap.name, U.hhmm(f.iv.start), U.hhmm(f.iv.end), f.min, catName(f.cat), f.pph || null, r4(f.oeeT), r4(f.metaAdjDec), f.metaOrigOp, f.deduct, f.metaOp, f.metaSrc, f.compensated ? 'sim' : '', f.good, f.cumGood, vazio ? null : f.cumMetaAdj, f.devHour, f.devCum, r4(f.attain), f.a + f.p + f.deduct, f.iv.kind, f.iv.note || '', f.iv.id, codT(f.ps)]);
+      for (const e of Engine.eventsIn(d, [day])) T['Paradas'].push([day.date, e.shifts.join('+'), e.ev.start != null ? U.hhmm(e.ev.start) : '', e.ev.end != null ? U.hhmm(e.ev.end) : '', e.minutes, e.code.code || '', e.code.name, e.code.category, e.code.subcategory || '', e.code.planned ? 'sim' : 'não', ({ deduct: 'desconta planejado', a: 'Disponibilidade', p: 'Performance', info: 'informativo' })[e.bucket], e.equipment ? e.equipment.name : '', catName(e.catalogId), catName(e.ev.prevCatalogId), catName(e.ev.nextCatalogId), e.crossInterval ? 'sim' : '', e.crossShift ? 'sim' : '', e.ev.note || '', e.ev.createdBy || '', e.ev.createdAt || '', e.ev.id, e.shifts.map(n => codT(day.shifts.find(p => p.snap &amp;&amp; p.snap.name === n))).filter(Boolean).join('+'), e.equipment ? String(e.equipment.code || '') : '']);
       T['Qualidade do apontamento'].push([day.date, r4(r.lossTotalMin), vazio ? null : r.apontMin, r4(r.unexplMeasMin), r4(r.coverage), r4(r.cascade.divMin), r4(r.cascade.divPct), vazio ? '' : r.cascade.ok ? 'sim' : 'não', r.qa.status, r.qa.msgs.join(' ')]);
     }
-    T['Metas'] = [['id', 'linha', 'maquina', 'familia', 'catalogo', 'vigencia_inicial', 'vigencia_final', 'pph', 'ppm', 'oee_meta', 'meta_diaria_ref', 'quadro_intervalos', 'status', 'origem', 'criado_por', 'criado_em', 'alterado_por', 'alterado_em']];
-    for (const t of d.targets.filter(t => !t.deleted &amp;&amp; !t.demo)) T['Metas'].push([t.id, lineName(t.lineId), t.machineId ? (d.machines.find(m => m.id === t.machineId) || {}).name : '', famCode(t.familyId), catName(t.catalogId), t.validFrom, t.validTo || '', t.pph, t.pph ? t.pph / 60 : null, t.oee, t.dailyTarget || null, t.intervalBoard ? t.intervalBoard.map(b => U.range(b.start, b.end) + '=' + b.target).join('; ') : '', t.status, t.source ? t.source.sheet || t.source.type : 'manual', t.createdBy, t.createdAt, t.updatedBy, t.updatedAt]);
+    T['Metas'] = [['id', 'linha', 'maquina', 'familia', 'catalogo', 'vigencia_inicial', 'vigencia_final', 'pph', 'ppm', 'oee_meta', 'meta_diaria_ref', 'quadro_intervalos', 'status', 'origem', 'criado_por', 'criado_em', 'alterado_por', 'alterado_em', 'maquina_codigo']];
+    for (const t of d.targets.filter(t => !t.deleted &amp;&amp; !t.demo)) T['Metas'].push([t.id, lineName(t.lineId), t.machineId ? (d.machines.find(m => m.id === t.machineId) || {}).name : '', famCode(t.familyId), catName(t.catalogId), t.validFrom, t.validTo || '', t.pph, t.pph ? t.pph / 60 : null, t.oee, t.dailyTarget || null, t.intervalBoard ? t.intervalBoard.map(b => U.range(b.start, b.end) + '=' + b.target).join('; ') : '', t.status, t.source ? t.source.sheet || t.source.type : 'manual', t.createdBy, t.createdAt, t.updatedBy, t.updatedAt, t.machineId ? String((d.machines.find(m => m.id === t.machineId) || {}).code || '') : '']);
     const ids = new Set(days.flatMap(x => [x.id, ...x.shifts.map(s => s.id), ...x.shifts.flatMap(s => s.intervals.map(i => i.id)), ...x.events.map(e => e.id)]));
     T['Histórico'] = [['quando', 'usuario', 'acao', 'entidade', 'id_entidade', 'campo', 'antes', 'depois', 'motivo', 'origem', 'versao_base']];
     for (const a of d.auditLog.filter(a => !a.entityId || ids.has(a.entityId) || !['dia', 'turno', 'intervalo', 'parada'].includes(a.entity))) T['Histórico'].push([a.ts, a.user, a.action, a.entity || '', a.entityId || '', a.field || '', a.before == null ? '' : typeof a.before === 'object' ? JSON.stringify(a.before) : String(a.before), a.after == null ? '' : typeof a.after === 'object' ? JSON.stringify(a.after) : String(a.after), a.reason || '', a.origin || '', a.dbVersion]);
@@ -25072,7 +25113,8 @@ const Srv = (() => {
       else { s.decisions[item.key] = { type: item.type, title: item.title, choice, note: note || '', by: by(), at: U.nowIso() }; audit({ action: 'divergência decidida', entity: 'servidor', entityId: item.key, field: item.title, after: choice, reason: note || null }); }
       s.rev = (s.rev || 0) + 1; });
   }
-  return { importData, classifyLots, applyDay, applyOrders, setDayRework, markDayLot, setLotNote, decide, KIND, LINE };
+  /* PROD-PERMISSAO-ACAO: o que vem do servidor também é lançamento */
+  return Actions.comPermissao({ importData, classifyLots, applyDay, applyOrders, setDayRework, markDayLot, setLotNote, decide, KIND, LINE }, { lancar: 'applyDay setDayRework setLotNote', 'lancar importar': 'importData classifyLots markDayLot decide', 'lancar importar configurar': 'applyOrders' });
 })();
 
 const SrvUI = (() => {
@@ -25197,7 +25239,7 @@ const SrvUI = (() => {
     const day = db().productionDays.find(x => x.id === day0.id) || day0, res = Engine.computeDay(db(), day), P = ServerData.reworkPlan(db(), day, res, lot, db().settings);
     const dc = id => (db().downtimeCodes.find(c => c.id === id) || {});
     if (!on) {
-      return confirmDlg(`Lote ${lot} não é retrabalho?`, `O lote volta a contar como produção normal em ${U.brDate(day.date)}. ${P.mine.length ? `As ${P.mine.length} parada(s) RTB (${U.fmt(U.sum(P.mine, e => e.end - e.start))} min) lançadas pelo retrabalho serão excluídas.` : ''} A produção das horas não muda sozinha: confira em "Revisar sugestões".`, 'Voltar para produção normal').then(ok => { if (ok) run(() => Srv.setDayRework(day.id, lot, false), 'Lote voltou para produção normal.'); else render(); });
+      return confirmDlg(`Lote ${lot} não é retrabalho?`, `O lote volta a contar como produção normal em ${U.brDate(day.date)}. ${P.mine.length ? `As ${P.mine.length} parada(s) RTB (${U.fmt(U.sum(P.mine, e => e.end - e.start))} min) lançadas pelo retrabalho serão excluídas.` : ''} A produção das horas não muda sozinha: confira em "Revisar sugestões".`, 'Voltar para produção normal').then(ok => { if (ok) runBase(() => Srv.setDayRework(day.id, lot, false), 'Volta do lote', 'a', 'Lote voltou para produção normal.'); else render(); });
     }
     modal(`Retrabalho do lote ${lot} · ${U.brDate(day.date)}`, `<p>Pela política, o retrabalho fica fora do OEE: o tempo sai do tempo planejado e as peças não contam. Confira o que muda neste dia:</p>
       <div class="kpis">${kpi('Tempo do lote fora do OEE', U.fmt(P.minutes), 'min', P.spans.map(([a, b]) => U.range(a, b)).join(' · ') || 'nenhum trecho dentro dos turnos')}${P.setups.length ? kpi('Trocas ligadas ao retrabalho', U.fmt(U.sum(P.setups, x => x.minutes)), 'min', `${P.setups.filter(x => x.def).length} de ${P.setups.length} sugerida(s) para sair do OEE`) : ''}${kpi('Caixas do lote', U.fmt(P.boxes), '', 'não entram na produção')}</div>
@@ -25209,10 +25251,10 @@ const SrvUI = (() => {
       <label class="f wide"><span>Observação (opcional)</span><input type="text" id="rwNote" maxlength="200" placeholder="ex.: retrabalho do lote de setembro, reinspeção"></label>
       <p class="small muted">Vale só para ${U.brDate(day.date)}. Desmarcar o check desfaz: as paradas RTB saem e o lote volta a contar.</p>`,
       `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="rwOk">Marcar como retrabalho</button>`, (el, close) => {
-        el.querySelector('#rwOk').onclick = () => run(() => {
+        el.querySelector('#rwOk').onclick = () => runBase(() => {
           const r = Srv.setDayRework(day.id, lot, true, { note: el.querySelector('#rwNote').value.trim(), removeInside: [...el.querySelectorAll('[data-rmi]:checked')].map(c => c.dataset.rmi), goods: [...el.querySelectorAll('[data-rwg]:checked')].map(c => c.dataset.rwg), setups: [...el.querySelectorAll('[data-rws]:checked')].map(c => c.dataset.rws) });
-          close(); toast(`Lote ${lot}: ${U.fmt(r.minutes)} min fora do OEE · ${r.nEv} parada(s) RTB · ${r.nG} hora(s) acertada(s)${r.nDel ? ` · ${r.nDel} parada(s) removida(s)` : ''}.`);
-        });
+          close(); return r;
+        }, 'Retrabalho do lote ' + lot, 'o', r => `Lote ${lot}: ${U.fmt(r.minutes)} min fora do OEE · ${r.nEv} parada(s) RTB · ${r.nG} hora(s) acertada(s)${r.nDel ? ` · ${r.nDel} parada(s) removida(s)` : ''}.`);
       }, { wide: true, onClose: () => render() });
   }
   function classifyModal(lots) {
@@ -25222,7 +25264,7 @@ const SrvUI = (() => {
       <label class="f wide"><span>Observação (opcional)</span><input type="text" id="clsNote" maxlength="200" placeholder="ex.: retrabalho do lote de setembro"></label>
       <p class="small muted">Retrabalho e ignorados não entram na sugestão de produção boa. O tempo de retrabalho aparece como sugestão opcional de parada, com o tipo que você escolher.</p>`,
       `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="clsOk">Confirmar</button>`, (el, close) => {
-        el.querySelector('#clsOk').onclick = () => run(() => { const m = {}; el.querySelectorAll('[data-cls]').forEach(s => m[s.dataset.cls] = s.value); Srv.classifyLots(m, el.querySelector('#clsNote').value.trim()); close(); }, 'Lotes confirmados.');
+        el.querySelector('#clsOk').onclick = () => runBase(() => { const m = {}; el.querySelectorAll('[data-cls]').forEach(s => m[s.dataset.cls] = s.value); Srv.classifyLots(m, el.querySelector('#clsNote').value.trim()); close(); }, 'Situação dos lotes', 'a', 'Lotes confirmados.');
       });
   }
   /* todas=true ("Rever lançamento", depois de Dados conferidos): lista todas as horas com produção ou valor lançado, não só as pendentes,
@@ -25233,6 +25275,12 @@ const SrvUI = (() => {
     if (todas) P.goods = S.ivs.filter(x => !x.off &amp;&amp; !x.total &amp;&amp; (x.lots.length || x.cur != null));
     const shiftLocked = ivId => { const ps = day.shifts.find(p => p.intervals.some(i => i.id === ivId)); return lk || (ps &amp;&amp; ps.status === 'fechado'); };
     const codes = db().downtimeCodes.filter(c => c.active !== false &amp;&amp; !c.deleted);
+    /* AJUSTES (01/01/2027) · paradas já lançadas, editáveis por quem confere e fecha turnos (Actions.podeRever); abono e registro do dia ficam nas telas deles */
+    const lancadasHtml = () => { const fd = db().productionDays.find(x => x.id === day.id) || day, pode = Actions.podeRever(), ivDe = id => fd.shifts.flatMap(s => s.intervals).find(i => i.id === id), ini = e => e.start != null ? e.start : (ivDe(e.intervalId) || { start: 1e9 }).start;
+      const L = fd.events.filter(e => !e.deleted &amp;&amp; !e.abono &amp;&amp; e.nivel !== 'dia').sort((a, b) => ini(a) - ini(b));
+      const hora = e => { if (e.start != null) return U.range(e.start, e.end); const i = ivDe(e.intervalId); return i ? `<span class="small muted">na hora ${U.range(i.start, i.end)}</span>` : '—'; };
+      return `<h4 class="section">Paradas lançadas</h4>${L.length ? `<div class="tw" style="max-height:34vh"><table data-nosort="1" id="rvPar"><thead><tr><th>Horário</th><th class="n">Min</th><th>Tipo da parada</th><th>Equipamento</th><th>Observação</th><th></th></tr></thead><tbody>${L.map(e => { const c = db().downtimeCodes.find(x => x.id === e.codeId), m = db().machines.find(x => x.id === e.equipmentId), tr = fd.status === 'fechado' || Actions.turnoFechadoDe(fd, e);
+        return `<tr data-rvlin="${esc(e.id)}"><td class="mono">${hora(e)}</td><td class="n">${U.fmt(Engine.eventMinutes(e))}</td><td>${esc(c ? c.code + ' · ' + c.name : '—')}</td><td>${esc(m ? m.name : '—')}</td><td class="small wrap">${esc(e.note || '')}</td><td>${!pode ? '' : tr ? '<span class="small muted">turno fechado</span>' : `<button type="button" class="btn sm" data-rvev="${esc(e.id)}" aria-label="Editar a parada ${esc(c ? c.name : '')}">Editar</button>`}</td></tr>`; }).join('')}</tbody></table></div><p class="small muted">${pode ? 'Cada parada editada grava na hora e fica no histórico com a origem Rever lançamento.' : 'Para editar aqui, entre com um perfil que confere e fecha turnos, como o Líder.'}</p>` : '<p class="small muted">Nenhuma parada lançada neste dia.</p>'}`; };
     const codeSel = (i, id) => `<select data-evc="${i}" aria-label="Tipo da parada"><option value="">— escolha o tipo —</option>${tipoParadaOpts(codes, id)}</select>`;
     const lotTxt = x => x.lots.map(l => `${esc(l.lot)} ${l.n}${ServerData.lotKind(db(), L, l.lot, null, day.date) !== 'normal' ? ' (' + esc(Srv.KIND[ServerData.lotKind(db(), L, l.lot, null, day.date)].toLowerCase()) + ')' : ''}`).join(', ');
     const allEv = S.events;
@@ -25243,10 +25291,13 @@ const SrvUI = (() => {
       ${P.goods.length ? `<div class="tw" style="max-height:30vh"><table data-nosort="1"><thead><tr><th><input type="checkbox" id="gAll" aria-label="Marcar todos"></th><th>Intervalo</th><th class="n">Lançado</th><th class="n">Servidor</th><th class="n">Diferença</th><th>Lotes (caixas)</th></tr></thead><tbody>${P.goods.map((x, i) => `<tr><td><input type="checkbox" data-g="${i}" ${x.cur == null &amp;&amp; !shiftLocked(x.ivId) ? 'checked' : ''} ${shiftLocked(x.ivId) ? 'disabled' : ''}></td><td class="mono">${U.range(x.start, x.end)}</td><td class="n">${todas ? `<input type="number" min="0" step="any" data-gv="${i}" data-orig="${x.cur == null ? '' : x.cur / DISP()}" value="${x.cur == null ? '' : x.cur / DISP()}" ${shiftLocked(x.ivId) ? 'disabled' : ''} style="width:7em;text-align:right" aria-label="Produção lançada de ${U.range(x.start, x.end)}">` : x.cur == null ? '<span class="muted">vazio</span>' : fq(x.cur)}</td><td class="n"><b>${fq(x.sug)}</b></td><td class="n">${x.cur == null ? '' : `<span class="${x.sug < x.cur ? 'delta-down' : 'delta-up'}">${fqs(x.sug - x.cur)}</span>`}</td><td class="small">${lotTxt(x)}${x.n.pendente ? ' <b class="ferr">· lote a confirmar</b>' : ''}</td></tr>`).join('')}</tbody></table></div><p class="small muted">Horas já lançadas com valor diferente vêm desmarcadas: marque só se o servidor estiver certo.</p>` : P.totais.length ? '<p class="small muted">Turno lançado pelo total fica de fora até a troca acima; os demais conferem com o servidor.</p>' : '<p class="small muted">A produção lançada confere com o servidor.</p>'}${P.corte.length ? `<p class="small muted">${P.corte.length} hora(s) com diferença compensada na hora vizinha (linha de corte: ${P.corte.map(x => `${U.range(x.start, x.end)} ${fqs(x.diff)}`).join(', ')}). Não precisam de ajuste.</p>` : ''}
       ${P.cats.length ? `<h4 class="section">Catálogo</h4><div class="tw"><table data-nosort="1"><thead><tr><th></th><th>A partir de</th><th>Lançado</th><th>Servidor</th></tr></thead><tbody>${P.cats.map((x, i) => `<tr><td><input type="checkbox" data-c="${i}" ${shiftLocked(x.ivId) ? 'disabled' : 'checked'}></td><td class="mono">${U.range(x.start, x.end)}</td><td>${x.catCur ? catPill(x.catCur) : '—'}</td><td>${catPill(x.catSug)}</td></tr>`).join('')}</tbody></table></div>` : ''}
       <h4 class="section">Paradas</h4>
-      ${allEv.length ? `<div class="tw" style="max-height:34vh"><table data-nosort="1"><thead><tr><th></th><th>Horário</th><th class="n">Min</th><th>O quê</th><th>Tipo da parada</th><th>Detalhe</th></tr></thead><tbody>${allEv.map((e, i) => { const dup = e.dup &amp;&amp; day.events.find(x => x.id === e.dup); const dc = dup &amp;&amp; db().downtimeCodes.find(c => c.id === dup.codeId); return `<tr class="${dup ? 'muted' : ''}"><td><input type="checkbox" data-e="${i}" ${dup || lk ? 'disabled' : (e.type === 'catalogo' || e.type === 'lote') &amp;&amp; !e.long ? 'checked' : ''}></td><td class="mono">${U.range(e.start, e.end)}</td><td class="n">${U.fmt(e.end - e.start)}</td><td>${{ catalogo: 'Troca de catálogo', lote: 'Troca de lote', parada: 'Sem caixa', retrabalho: 'Retrabalho' }[e.type]}${e.long ? ' <span class="pill warn" title="Passa do limite de setup: provavelmente inclui parada longa. Ajuste o horário depois de lançar.">inclui parada longa?</span>' : ''}</td><td>${dup ? `já lançado: ${esc(dc ? dc.code : '')}` : codeSel(i, e.codeId)}</td><td class="small wrap">${esc(e.note)}</td></tr>`; }).join('')}</tbody></table></div><p class="small muted">Trocas vêm marcadas com Troca de catálogo/lote. Paradas sem caixa e retrabalho vêm desmarcadas: escolha o tipo e marque as que quer lançar. Depois de lançadas, as paradas editam normalmente no Hora a hora.</p>` : '<p class="small muted">Sem paradas sugeridas.</p>'}`,
+      ${allEv.length ? `<div class="tw" style="max-height:34vh"><table data-nosort="1"><thead><tr><th></th><th>Horário</th><th class="n">Min</th><th>O quê</th><th>Tipo da parada</th><th>Detalhe</th></tr></thead><tbody>${allEv.map((e, i) => { const dup = e.dup &amp;&amp; day.events.find(x => x.id === e.dup); const dc = dup &amp;&amp; db().downtimeCodes.find(c => c.id === dup.codeId); return `<tr class="${dup ? 'muted' : ''}"><td><input type="checkbox" data-e="${i}" ${dup || lk ? 'disabled' : (e.type === 'catalogo' || e.type === 'lote') &amp;&amp; !e.long ? 'checked' : ''}></td><td class="mono">${U.range(e.start, e.end)}</td><td class="n">${U.fmt(e.end - e.start)}</td><td>${{ catalogo: 'Troca de catálogo', lote: 'Troca de lote', parada: 'Sem caixa', retrabalho: 'Retrabalho' }[e.type]}${e.long ? ' <span class="pill warn" title="Passa do limite de setup: provavelmente inclui parada longa. Ajuste o horário depois de lançar.">inclui parada longa?</span>' : ''}</td><td>${dup ? `já lançado: ${esc(dc ? dc.code : '')}` : codeSel(i, e.codeId)}</td><td class="small wrap">${esc(e.note)}</td></tr>`; }).join('')}</tbody></table></div><p class="small muted">Trocas vêm marcadas com Troca de catálogo/lote. Paradas sem caixa e retrabalho vêm desmarcadas: escolha o tipo e marque as que quer lançar. Depois de lançadas, as paradas editam normalmente no Hora a hora.</p>` : '<p class="small muted">Sem paradas sugeridas.</p>'}${todas ? '<div id="rvLanc"></div>' : ''}`,
       `<button class="btn" data-close>Cancelar</button><button class="btn primary" id="rvGo" ${lk ? 'disabled' : ''}>Aplicar selecionados</button>`, (el, close) => {
         /* Rever lançamento: o campo "Lançado" é editável; marcar a linha preenche com o valor do servidor, e só o que mudou é gravado */
         const setG = (c, on) => { const inp = el.querySelector(`[data-gv="${c.dataset.g}"]`); if (!inp || inp.disabled) return; const x = P.goods[+c.dataset.g]; inp.value = on ? x.sug / DISP() : inp.dataset.orig; };
+        const ligaPar = () => { const cx = el.querySelector('#rvLanc'); if (!cx) return; cx.innerHTML = lancadasHtml();
+          cx.querySelectorAll('[data-rvev]').forEach(b => b.onclick = () => { const fd = db().productionDays.find(x => x.id === day.id), fe = fd &amp;&amp; fd.events.find(x => x.id === b.dataset.rvev); if (!fe || fe.deleted) { toast('Esta parada foi excluída noutra estação.', true); ligaPar(); return; } eventModal(fd, fe.id, null, { rever: true, aoGravar: ligaPar }); }); };
+        ligaPar();
         const ga = el.querySelector('#gAll'); if (ga) ga.onchange = () => el.querySelectorAll('[data-g]:not(:disabled)').forEach(c => { c.checked = ga.checked; if (todas) setG(c, c.checked); });
         if (todas) { el.querySelectorAll('[data-g]').forEach(c => { c.checked = false; c.onchange = () => setG(c, c.checked); }); }
         el.querySelectorAll('[data-ttsrv]').forEach(b => b.onclick = () => confirmDlg('Trocar o total pelo hora a hora do servidor?', 'O total informado deste turno é apagado e as horas voltam a abrir. Em seguida as sugestões do servidor aparecem marcadas para você conferir e aplicar. Paradas, scrap, segurança e qualidade não mudam.', 'Trocar e conferir', true).then(async ok => { if (!ok) return; const r = await run(() => Actions.voltarHoraAHora(day.id, b.dataset.ttsrv, true)); if (!r) return; close(); reviewModal(day); }));
@@ -25264,9 +25315,9 @@ const SrvUI = (() => {
           el.querySelectorAll('[data-c]:checked').forEach(c => { const x = P.cats[+c.dataset.c]; sel.cats.push({ ivId: x.ivId, catalogId: x.catSug, start: x.start, end: x.end }); });
           for (const c of el.querySelectorAll('[data-e]:checked')) { const i = +c.dataset.e, e = allEv[i], code = el.querySelector(`[data-evc="${i}"]`).value; if (!code) { toast(`Escolha o tipo da parada de ${U.range(e.start, e.end)}.`, true); return; } sel.events.push({ codeId: code, start: e.start, end: e.end, prevCatalogId: e.prevCatalogId || null, nextCatalogId: e.nextCatalogId || null, note: e.note }); }
           if (!sel.goods.length &amp;&amp; !sel.cats.length &amp;&amp; !sel.events.length) { toast('Marque ao menos uma sugestão.', true); return; }
-          const r = await run(() => Srv.applyDay(day, sel)); if (!r) return;
-          close();
-          modal('Sugestões aplicadas', `<p>${r.goods} hora(s) de produção, ${r.cats} troca(s) de catálogo e ${r.events} parada(s) gravadas.</p>${r.errors.length ? `<p class="small ferr">Não foi possível gravar:</p><ul class="small">${r.errors.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`, `<button class="btn primary" data-close>OK</button>`);
+          const mg = marcaGravacao(), r = await run(() => Srv.applyDay(day, sel)); if (!r) return;
+          close(); const nOk = r.goods + r.cats + r.events, g = nOk ? await avisaGravacao(mg, 'Sugestões', 'as', '', prazo10()) : 'nada';   /* só diz "gravadas" o que a base confirmou */
+          modal(g === 'salvo' ? 'Sugestões aplicadas' : g === 'guardado' ? 'Sugestões ainda não confirmadas' : 'Sugestões não gravadas', `<p>${g === 'nada' ? 'Nada foi gravado.' : `${r.goods} hora(s) de produção, ${r.cats} troca(s) de catálogo e ${r.events} parada(s) ${g === 'salvo' ? 'gravadas' : g === 'guardado' ? 'na fila deste navegador, ainda não gravadas na base' : 'recusadas pela base: não foram gravadas'}.`}</p>${r.errors.length ? `<p class="small ferr">Não foi possível gravar:</p><ul class="small">${r.errors.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`, `<button class="btn primary" data-close>OK</button>`);
         };
       }, { wide: true });
   }
@@ -25337,7 +25388,7 @@ const SrvUI = (() => {
       for (const o of plan.orders || []) { const x = LOTS.get(String(o.lot || '').trim()); if (!x) continue; const pb = o.qty ? Math.round(o.qty / q) : null, full = pb ? x.n >= pb * 0.995 : false; const it = []; const sS = x.t0.slice(0, 16), sE = x.t1.slice(0, 16); if (o.startReal !== sS) it.push({ f: 'startReal', v: sS }); if (o.endReal !== sE) it.push({ f: 'endReal', v: sE }); if (pb &amp;&amp; !full &amp;&amp; o.qtyReal !== x.n * q) it.push({ f: 'qtyReal', v: x.n * q }); rows.push({ o, it }); }
       const items = []; root.querySelectorAll('[data-sp]:checked').forEach(c => { const [ri, ii] = c.dataset.sp.split('|').map(Number); const r = rows[ri]; if (r &amp;&amp; r.it[ii]) items.push({ orderId: r.o.id, ...r.it[ii] }); });
       if (!items.length) { toast('Marque ao menos uma sugestão.', true); return; }
-      confirmDlg('Aplicar o servidor nas ordens?', `${items.length} campo(s) serão gravados nas ordens com origem "servidor". Você pode editar depois na tabela de ordens.`, 'Aplicar').then(okk => { if (okk) run(() => Srv.applyOrders(plan.month, items), 'Ordens atualizadas.'); });
+      confirmDlg('Aplicar o servidor nas ordens?', `${items.length} campo(s) serão gravados nas ordens com origem "servidor". Você pode editar depois na tabela de ordens.`, 'Aplicar').then(okk => { if (okk) runBase(() => Srv.applyOrders(plan.month, items), 'Ordens', 'as', 'Ordens atualizadas.'); });
     };
     const c = root.querySelector('#spCls'); if (c) c.onclick = () => { const d = db(), byLot = ServerData.orderByLot(d, L); classifyModal([...ServerData.lots(d, L).values()].filter(x => (x.t0.slice(0, 7) === plan.month || x.t1.slice(0, 7) === plan.month) &amp;&amp; !byLot.has(x.lot)).map(x => ({ lot: x.lot, cat: x.cat, n: x.n, kind: ServerData.lotKind(d, L, x.lot) }))); };
   }
@@ -25398,21 +25449,22 @@ App.views.lots = {
     if (q &amp;&amp; !U.debounce) q.onchange = () => { F.q = q.value; renderNow(); };
     const st = root.querySelector('#ltS'); if (st) st.onchange = () => { F.st = st.value; renderNow(); };
     const mm = root.querySelector('#ltM'); if (mm) mm.onchange = () => { F.m = mm.value; renderNow(); };
-    root.querySelectorAll('[data-lnote]').forEach(i => i.onchange = () => run(() => Srv.setLotNote(i.dataset.lnote, i.value), 'Observação salva.'));
-    root.querySelectorAll('[data-lk]').forEach(s => s.onchange = () => run(() => Srv.classifyLots({ [s.dataset.lk]: s.value }), s.value === 'retrabalho' ? 'Lote marcado como retrabalho. Desconte o tempo nos dias com lançamento.' : 'Situação do lote salva.'));
+    root.querySelectorAll('[data-lnote]').forEach(i => i.onchange = () => runBase(() => Srv.setLotNote(i.dataset.lnote, i.value), 'Observação', 'a', 'Observação salva.'));
+    root.querySelectorAll('[data-lk]').forEach(s => s.onchange = () => runBase(() => Srv.classifyLots({ [s.dataset.lk]: s.value }), 'Situação do lote', 'a', s.value === 'retrabalho' ? 'Lote marcado como retrabalho. Desconte o tempo nos dias com lançamento.' : 'Situação do lote salva.'));
     root.querySelectorAll('[data-ldr]').forEach(c => c.onchange = () => {
       const [lot, date] = c.dataset.ldr.split('|'), day = db().productionDays.find(z => !z.deleted &amp;&amp; z.lineId === Srv.LINE &amp;&amp; z.date === date);
       if (day) return SrvUI.reworkModal(day, lot, c.checked);
-      run(() => Srv.markDayLot(date, lot, c.checked ? 'retrabalho' : 'normal'), c.checked ? `${U.brDate(date)} ainda não tem lançamento: o tempo será descontado quando o dia for criado (botão "descontar o tempo" no Lançamento).` : 'Marcação removida.');
+      runBase(() => Srv.markDayLot(date, lot, c.checked ? 'retrabalho' : 'normal'), 'Marcação do lote', 'a', c.checked ? `${U.brDate(date)} ainda não tem lançamento: o tempo será descontado quando o dia for criado (botão "descontar o tempo" no Lançamento).` : 'Marcação removida.');
     });
     root.querySelectorAll('[data-ldapply]').forEach(b => b.onclick = async () => {
       const lot = b.dataset.ldapply, r = this.rows().find(x => x.lot === lot), D = r.days.filter(z => z.kind === 'retrabalho' &amp;&amp; z.day &amp;&amp; !z.applied &amp;&amp; z.day.status !== 'fechado');
       const plans = D.map(z => ({ z, P: ServerData.reworkPlan(db(), z.day, Engine.computeDay(db(), z.day), lot, db().settings) }));
       const ok = await confirmDlg(`Descontar o retrabalho do lote ${lot}?`, `${plans.map(({ z, P }) => `${U.brDate(z.date)}: ${U.fmt(P.minutes)} min fora do OEE${P.inside.length ? `, ${P.inside.length} parada(s) de dentro removida(s)` : ''}${P.goods.length ? `, ${P.goods.length} hora(s) com a produção acertada` : ''}`).join(' · ')}. Para revisar item por item, use o check em cada dia ou o Lançamento.`, 'Descontar');
       if (!ok) return;
-      let n = 0, errs = [];
+      let n = 0, errs = []; const mg = marcaGravacao();
       for (const { z, P } of plans) { try { Srv.setDayRework(z.day.id, lot, true, { removeInside: P.inside.map(e => e.id), goods: P.goods.map(g => g.ivId) }); n++; } catch (e) { errs.push(`${U.brDate(z.date)}: ${e.message}`); } }
-      toast(`Retrabalho descontado em ${n} dia(s).${errs.length ? ' Falhou: ' + errs.join(' · ') : ''}`, !!errs.length);
+      if (n) await avisaGravacao(mg, 'Retrabalho do lote ' + lot, 'o', `Retrabalho descontado em ${n} dia(s).`, prazo10());
+      if (errs.length) toast('Falhou: ' + errs.join(' · '), true);
     });
   }
 };
@@ -25446,14 +25498,14 @@ const SrvDiv = (() => {
     if (needNote) { note = await askReason(x.title, 'Registre o motivo da decisão. Fica na auditoria.', ['conferido com a produção', 'conferido com o PCP', 'erro do servidor / contador', 'erro de apontamento', 'outro']); if (!note) return; }
     const d = db(), q = d.settings.serverBoxQty || 1000;
     const goDay = (to) => { App.sel.date = x.date; App.sel.lineId = Srv.LINE; go(to); };
-    if (x.type === 'lote-sem-ordem') return run(() => Srv.classifyLots({ [x.lot]: choice }, 'pendências'), 'Lote classificado.');
-    if (x.type === 'lote-parado' &amp;&amp; choice === 'encerrado') return run(() => { Srv.applyOrders(x.month, [{ orderId: x.orderId, f: 'qtyReal', v: x.n * q }, { orderId: x.orderId, f: 'endReal', v: x.t1.slice(0, 16) }]); Srv.decide(x, choice, note); }, 'Ordem encerrada com a quantidade do servidor.');
-    if (x.type === 'ordem-horario' &amp;&amp; choice === 'usar servidor') return run(() => Srv.applyOrders(x.month, [{ orderId: x.orderId, f: x.f, v: x.v }]), 'Horário do servidor aplicado.');
-    if (x.type === 'ordem-atrasada' &amp;&amp; choice === 'cancelada') return run(() => { Srv.applyOrders(x.month, [{ orderId: x.orderId, f: 'qtyReal', v: 0 }]); Srv.decide(x, choice, note); }, 'Ordem marcada como cancelada.');
+    if (x.type === 'lote-sem-ordem') return runBase(() => Srv.classifyLots({ [x.lot]: choice }, 'pendências'), 'Situação do lote', 'a', 'Lote classificado.');
+    if (x.type === 'lote-parado' &amp;&amp; choice === 'encerrado') return runBase(() => { Srv.applyOrders(x.month, [{ orderId: x.orderId, f: 'qtyReal', v: x.n * q }, { orderId: x.orderId, f: 'endReal', v: x.t1.slice(0, 16) }]); Srv.decide(x, choice, note); }, 'Ordem', 'a', 'Ordem encerrada com a quantidade do servidor.');
+    if (x.type === 'ordem-horario' &amp;&amp; choice === 'usar servidor') return runBase(() => Srv.applyOrders(x.month, [{ orderId: x.orderId, f: x.f, v: x.v }]), 'Horário da ordem', 'o', 'Horário do servidor aplicado.');
+    if (x.type === 'ordem-atrasada' &amp;&amp; choice === 'cancelada') return runBase(() => { Srv.applyOrders(x.month, [{ orderId: x.orderId, f: 'qtyReal', v: 0 }]); Srv.decide(x, choice, note); }, 'Ordem', 'a', 'Ordem marcada como cancelada.');
     if (x.type === 'producao' &amp;&amp; choice === 'revisar') { goDay('launch'); setTimeout(() => { const day = db().productionDays.find(z => z.id === x.dayId); if (day) SrvUI.reviewModal(day); }, 150); return; }
     if (x.type === 'fora-turno' &amp;&amp; choice === 'abrir') return goDay('hourly');
-    if (x.type === 'retrabalho') { const day = db().productionDays.find(z => z.id === x.dayId); if (choice === 'descontar') return day &amp;&amp; SrvUI.reworkModal(day, x.lot, true); return run(() => { Srv.markDayLot(x.date, x.lot, 'normal'); Srv.decide(x, choice, note); }, 'Marcação removida.'); }
-    return run(() => Srv.decide(x, choice, note), 'Decisão registrada.');
+    if (x.type === 'retrabalho') { const day = db().productionDays.find(z => z.id === x.dayId); if (choice === 'descontar') return day &amp;&amp; SrvUI.reworkModal(day, x.lot, true); return runBase(() => { Srv.markDayLot(x.date, x.lot, 'normal'); Srv.decide(x, choice, note); }, 'Marcação', 'a', 'Marcação removida.'); }
+    return runBase(() => Srv.decide(x, choice, note), 'Decisão', 'a', 'Decisão registrada.');
   }
   function section() {
     const all = list(); if (!all.length) return '';
@@ -25467,7 +25519,7 @@ const SrvDiv = (() => {
   function bind(root) {
     const all = list(), L = all.filter(x => !x.decision), D = all.filter(x => x.decision);
     root.querySelectorAll('[data-dv]').forEach(b => b.onclick = () => { const [i, j] = b.dataset.dv.split('|').map(Number), x = L[i], o = OPTS[x.type][j]; act(x, o[1], !!o[2]); });
-    root.querySelectorAll('[data-dvu]').forEach(b => b.onclick = () => run(() => Srv.decide(D[+b.dataset.dvu], null), 'Divergência reaberta.'));
+    root.querySelectorAll('[data-dvu]').forEach(b => b.onclick = () => runBase(() => Srv.decide(D[+b.dataset.dvu], null), 'Divergência', 'a', 'Divergência reaberta.'));
   }
   return { list, open, section, bind, TYPE };
 })();
@@ -25622,6 +25674,7 @@ const TurnoNP = {
     return L.concat(hab.map(p => ({ shift: (d.shifts || []).find(s => s.id === p.shiftId) || { id: p.shiftId, name: p.snap.name, code: p.snap.code }, v: { start: p.snap.start, end: p.snap.end }, on: true, ps: p })));
   },
   habilitar(dayId, shiftId, on) {
+    Actions.exigeLancar();
     Store.mutate((d, audit) => {
       const day = d.productionDays.find(x => x.id === dayId &amp;&amp; !x.deleted); if (!day) throw new Error('Lançamento não encontrado.');
       if (day.status === 'fechado') throw new Error('O dia está fechado. Reabra para habilitar ou desabilitar um turno.');
@@ -25718,6 +25771,7 @@ const GelTurno = {
   exp(ps, date) { const gs = ps.gelScrap; if (!gs) return undefined; const C = this.ctx(), k = this.soma(gs, date, C), r3 = v => Math.round(v * 1000) / 1000;
     return { none: !!gs.none, ...(gs.noneCats ? { noneCats: gs.noneCats } : {}), pesagens: (gs.none ? [] : gs.eq || []).map(e => ({ e: e.e, d: e.d, ...(e.local ? { local: e.local } : {}), cat: e.cat || null, kg: +e.kg || 0, nb: +e.nb || 0, mots: (e.mots || []).map(m => ({ m: m.m, kg: +m.kg || 0 })) })), kg: vacGel.avisoCadastro(date) || k.pendentes.length ? null : { T: r3(k.T), B: r3(k.B), P: r3(k.P) }, em: gs.em || null, por: gs.por || null }; },
   salvar(dayId, psId, gs) {
+    Actions.exigeLancar();
     Store.mutate((d, audit) => {
       const day = d.productionDays.find(x => x.id === dayId &amp;&amp; !x.deleted); const ps = day &amp;&amp; day.shifts.find(p => p.id === psId &amp;&amp; !p.deleted); if (!ps) throw new Error('Turno não encontrado.');
       if (day.status === 'fechado' || ps.status === 'fechado') throw new Error('O turno está fechado. Reabra para registrar o scrap de gel.');
@@ -44344,9 +44398,10 @@ function vazio(){return{schema:'vac-paradas',schemaVersion:2,rev:0,revBy:'',revA
 function applyOp(D,op){
  if(op.k==='importar') aplicarImportacao(D,op);
  else if(op.k==='desfazerImportacao') desfazerImportacao(D,op.id);
- else if(op.k==='list'){const L=D[op.c]||(D[op.c]=[]);const ix=new Map(L.map((x,i)=>[x.id,i])),ed=new Set(op.ed||[]);for(const it of op.items){if(ix.has(it.id))L[ix.get(it.id)]=it;else if(!ed.has(it.id)){ix.set(it.id,L.length);L.push(it)}}}   /* PER-08: edição (ed) de registro que outra estação excluiu não o recria */
- else if(op.k==='del'){const s=new Set(op.ids);D[op.c]=(D[op.c]||[]).filter(x=>!s.has(x.id))}
- else if(op.k==='mapf'){const M=D[op.c]||(D[op.c]={});const o=M[op.id]||{};for(const[k,v]of Object.entries(op.f)){if(v==null||v==='')delete o[k];else o[k]=v}if(Object.keys(o).length)M[op.id]=o;else delete M[op.id]}
+ else if(op.k==='list'){const L=D[op.c]||(D[op.c]=[]);const ix=new Map(L.map((x,i)=>[x.id,i])),ed=new Set(op.ed||[]);for(const it of op.items){const dona=!ix.has(it.id)&amp;&amp;(ed.has(it.id)?donaDaJunta(it.id,L):jaDaOrigem(it.origemRef,L));if(dona){juntaParada(dona,it);continue}   /* AJUSTES: a parada desta origem já entrou por outra estação: a 2ª fica anotada nela */if(ix.has(it.id)){const v=L[ix.get(it.id)];L[ix.get(it.id)]=v.juntas?{...it,juntas:v.juntas}:it}else if(!ed.has(it.id)){ix.set(it.id,L.length);L.push(it)}}}   /* PER-08: edição (ed) de registro que outra estação excluiu não o recria */
+ else if(op.k==='del'){const s=new Set(op.ids);D[op.c]=(D[op.c]||[]).flatMap(x=>{if(!x.juntas)return s.has(x.id)?[]:[x];const R=x.juntas.filter(j=>!s.has(j.id));if(!s.has(x.id)){x.juntas=R;return[x]}
+  if(!R.length)return[];const{tecnico,...p}=R[0];if(R.length>1)p.juntas=R.slice(1);if(tecnico)(D.tecnico||(D.tecnico={}))[p.id]=tecnico;return[p]})}   /* excluir a primeira não leva junto a da outra estação: ela passa a valer */
+ else if(op.k==='mapf'){if(op.c==='tecnico'&amp;&amp;!(D.eventos||[]).some(e=>e.id===op.id)){const d=donaDaJunta(op.id,D.eventos);if(d){tecnicoDaJunta(D,d,op);return D}}const M=D[op.c]||(D[op.c]={});const o=M[op.id]||{};for(const[k,v]of Object.entries(op.f)){if(v==null||v==='')delete o[k];else o[k]=v}if(Object.keys(o).length)M[op.id]=o;else delete M[op.id]}
  else if(op.k==='mapdel'){const M=D[op.c]||{};for(const id of op.ids)delete M[id]}
  else if(op.k==='cfg'){D.config=D.config||{};if(op.v==null)delete D.config[op.key];else D.config[op.key]=op.v}
  else if(op.k==='wipe'){D.eventos=[];D.tecnico={};D.validacao={};D.importacoes=[];if(op.what==='tudo')D.acoes=[]}
@@ -44481,6 +44536,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     if(await this.writeJSON(PAGE.baseFile,D,this.baseDir||this.dir,lido)==='mudou'){if(++mudou>=VAC_MUDOU_VEZES)throw vacMudouErro();await vacEsperaMudou(mudou);continue}   /* ATUALIZACAO-PERDIDA (a): a base mudou depois da leitura (a conferência entra pelo próprio writeJSON): relê e reaplica; na 3ª vez a fila fica guardada e o texto diz */
     const chk=await this.findBase();segue();if(!chk||chk.obj.revId!==D.revId){continue}/* outra pessoa gravou junto: reaplica */
     vacHistoricoAuditoria.confirmar('base',lote);
+    for(const o of ops)if(o.k==='list'&amp;&amp;o.c==='eventos')for(const it of o.items){const d=it.origemRef&amp;&amp;!D.eventos.some(e=>e.id===it.id)&amp;&amp;donaDaJunta(it.id,D.eventos);if(d)toast(`Outra estação já tinha lançado a parada desta limpeza, com ${n0(d.minutos)} min. Os seus ${n0(it.minutos)} min ficaram anotados nela e não somam. Abra a parada e confira a duração.`,1)}
+    {const T=new Map();for(const o of ops)if(o.k==='mapf'&amp;&amp;o.c==='tecnico'){const d=!D.eventos.some(e=>e.id===o.id)&amp;&amp;donaDaJunta(o.id,D.eventos),x=d&amp;&amp;tecnicoDif(D,d,d.juntas.find(j=>j.id===o.id));if(x&amp;&amp;x.length)T.set(o.id,x)}for(const x of T.values())toast(`A parte técnica da primeira parada não foi trocada. A sua ficou anotada nela: ${x.join('; ')}.`,1)}
     vacConfirmou(ops,D,fresh&amp;&amp;fresh.obj);if(this.fila)this.fila.confirmar(ops);const feitas=new Set(ops.map(o=>o.qid));this.queue=this.queue.filter(o=>!feitas.has(o.qid));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast(vazia?'Base criada vazia em 00. Bases.':'Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh&amp;&amp;fresh.obj,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.cache();
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}},{fora:async()=>{segue();await this.preparar();segue();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);await vacPerguntarCriar(this,PAGE,()=>this.findBase())},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
     if(this.queue.length&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;   /* PARADAS-5VOLTAS (juiz da coordenação): como nos outros motores, as 5 tentativas sem confirmação não deixam a pendência sem mensagem */
@@ -45033,7 +45090,7 @@ function calcExports(D){const old=Store.data;Store.data=D;try{
  const cortado=ult90.length>3000,eventosCobertura={de:cortado?addDays(ult90[ult90.length-3000].dia,1):addDays(ate,-90),ate,cortado};   // AT-06 · o Portal mostra "sem dado" fora disto
  const diasValidados=new Set(agg(ult90,e=>e.dia).filter(d=>estadoValidacao(d.k,d.ev)==='validado').map(d=>d.k));
  const eventos=ult90.slice(-3000).map(e=>{const t=D.tecnico[e.id]||{};return{id:e.id,dia:e.dia,turno:e.turno,inicio:e.inicio,fim:e.fim,minutos:e.minutos,ocorrencias:e.ocorrencias||1,equipamento:e.equipamento,codigo:codigoEf(e),codigoApontado:e.codigo,classe:classe(e),
-  descricao:e.descricao,trocouPeca:trocou(e),componente:t.componente||e.peca||'',modo:t.modo||'',acao:t.acao||'',os:t.os||'',esperaMin:t.esperaMin??null,reparoMin:t.reparoMin??null,tecnico:nomeTec(t,e),tecnicoId:idTec(t,e),...(o=>({ordem:o.ordem||'',lote:o.lote||'',loteDigitado:o.loteDigitado,catalogo:o.catalogo||null,ordemFonte:o.fonte||null}))(Origem.de(e)),eventoId:EVENTO_OEE.get(e.id)||null,validado:diasValidados.has(e.dia)}});   /* 1.2.5 · ordem/lote/catálogo pelo lote ou pelo horário; eventoId da Produção */
+  descricao:e.descricao,trocouPeca:trocou(e),componente:t.componente||e.peca||'',modo:t.modo||'',acao:t.acao||'',os:t.os||'',esperaMin:t.esperaMin??null,reparoMin:t.reparoMin??null,tecnico:nomeTec(t,e),tecnicoId:idTec(t,e),...(o=>({ordem:o.ordem||'',lote:o.lote||'',loteDigitado:o.loteDigitado,catalogo:o.catalogo||null,ordemFonte:o.fonte||null}))(Origem.de(e)),eventoId:EVENTO_OEE.get(e.id)||null,validado:diasValidados.has(e.dia),...(e.origemRef?{origemRef:e.origemRef}:{})}});   /* 1.2.5 · ordem/lote/catálogo pelo lote ou pelo horário; eventoId da Produção */
  const rec=recorrencias(all,ate).slice(0,100).map(r=>({chave:r.k,equipamento:r.eq,codigo:r.cod,componente:r.comp,ocorrencias30d:r.n30,minutos30d:r.min30,mesesSeguidos:r.meses,ultima:r.ult,acao:r.acao?.id||null}));
  const recl=filaTecnica(ult90).filter(f=>f.tipo==='reclass').map(f=>({idEvento:f.e.id,dia:f.e.dia,equipamento:f.e.equipamento,de:codigoEf(f.e),para:f.sug,motivo:trocou(f.e)?'trocou peça':'sem troca de peça',status:'sugerida'}));
  const vali=Object.entries(D.tecnico).filter(([id,t])=>t.codigoValidado).map(([id,t])=>({idEvento:id,para:t.codigoValidado,por:t.por||'',em:t.em||''}));
@@ -45154,13 +45211,13 @@ function buscaPagina(k){const R=[];
  return R}
 
 /* ---------- ficha do evento (parte técnica) ---------- */
-function abrirEvento(id){const e=eventosTodos().find(x=>x.id===id);if(!e)return toast('Parada não encontrada: '+id,1);const t=Store.data.tecnico[id]||{};const c=Cad.code(codigoEf(e));
+function abrirEvento(id){const de=id,e=eventosTodos().find(x=>x.id===id)||donaDaJunta(id,Store.data.eventos);if(e)id=e.id;if(!e)return toast('Parada não encontrada: '+id,1);const t=Store.data.tecnico[id]||{};const c=Cad.code(codigoEf(e));
  const comps=Cad.componentes(e.equipamento);const dl=(i,L)=>`<datalist id="${i}">${L.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
  const opCod=Cad.codes.filter(x=>x.ativo&amp;&amp;/^\d/.test(x.numero)&amp;&amp;!['velocidade','qualidade'].includes(x.classe==='calculada'?'velocidade':x.classe==='emPecas'?'qualidade':'')).map(x=>`<option value="${x.codigo}"${x.codigo===(t.codigoValidado||'')?' selected':''}>${x.numero} ${x.codigo} · ${esc(x.nome)}</option>`).join('');
  const sug=filaTecnica([e])[0];
  const body=`<div class="grid g2"><div class="card"><div class="row"><b style="font-size:16px">${esc(Cad.eqNome(e.equipamento))}</b><span class="code muted">${esc(e.equipamento)}</span><span class="sp"></span>${grpChip(codigoEf(e))}<span class="pill" style="--tc:${CLASSE[classe(e)][1]}">${CLASSE[classe(e)][0]}</span></div>
   <p style="margin:8px 0"><span class="num">${esc(codLabel(codigoEf(e)))}</span> · ${esc(c?.nome||'código fora do catálogo')}${t.codigoValidado?` <span class="pill info">reclassificado (apontado: ${esc(codLabel(e.codigo))})</span>`:''}</p>
-  <table class="t"><tr><td class="muted">Data / turno</td><td>${br(e.dia)} · ${esc(e.turno||'—')}</td></tr>${(()=>{const L=(Ext.equip?.porEvento||{})[e.id]||[],s=(typeof systems==='function'?systems():[]).find(x=>x.id==='equip'),h=x=>s?sysHref(s,x):'Equipamentos.html#'+x;if(!s||s.futuro)return'';return`<tr><td class="muted">OS (Equipamentos)</td><td>${L.map(o=>`<a href="${esc(h('os='+o.id))}" class="code">${esc(o.id)}</a> <span class="pill${['concluída','cancelada'].includes(o.status)?'':' warn'}">${esc(o.status)}</span> `).join('')}<a class="b sm" target="_blank" rel="noopener" href="${esc(h('novaOS='+encodeURIComponent(JSON.stringify({equipamento:e.equipamento,titulo:(c?.nome||codigoEf(e))+(e.descricao?': '+String(e.descricao).slice(0,80):''),descricao:e.descricao||'',origem:{tipo:'paradas',ref:e.id,resumo:`Parada de ${br(e.dia)} ${e.turno||''} · ${n0(e.minutos)} min`,link:vacAquiHref('evento='+e.id)}}))))}">+ Abrir OS</a></td></tr>`})()}${typeof vacNovaAcaoBotao==='function'?`<tr><td class="muted">Planner</td><td>${vacNovaAcaoBotao(acaoPlanner('evento',null,e.id,Cad.eqNome(e.equipamento)+' · '+(c?.nome||codigoEf(e))+' · '+br(e.dia),[e],{eq:e.equipamento,cod:codigoEf(e),ordem:e.ordem}),'+ Ação no Planner')}</td></tr>`:''}${e.ordem?`<tr><td class="muted">Ordem</td><td><span class="code">${esc(e.ordem)}</span> ${typeof vacFichaBotao==='function'?vacFichaBotao(e.ordem):''}</td></tr>`:''}<tr><td class="muted">Início · fim</td><td>${esc(e.inicio||'—')} · ${esc(e.fim||'—')}</td></tr>
+  <table class="t"><tr><td class="muted">Data / turno</td><td>${br(e.dia)} · ${esc(e.turno||'—')}</td></tr>${(e.juntas||[]).map(j=>`<tr data-junta="${esc(j.id)}"><td class="muted">Lançada também em outra estação</td><td><b>${n0(j.minutos)} min</b>${j.inicio?' às '+esc(j.inicio):''}, ${esc(Cad.eqNome(j.equipamento))}${j.por?', por '+esc(j.por):''}${j.descricao?': '+esc(j.descricao):''}. Não soma nos totais: vale a duração desta ficha.${(d=>d.length?`<div data-junta-tec>Parte técnica de lá${j.tecnico.por?', por '+esc(vacPessoa.nome(j.tecnico.porId,j.tecnico.por)):''}${j.tecnico.em?' em '+esc(br(j.tecnico.em)):''}, diferente desta: ${esc(d.join('; '))}.</div>`:'')(tecnicoDif(Store.data,e,j))}</td></tr>`).join('')}${(()=>{const L=(Ext.equip?.porEvento||{})[e.id]||[],s=(typeof systems==='function'?systems():[]).find(x=>x.id==='equip'),h=x=>s?sysHref(s,x):'Equipamentos.html#'+x;if(!s||s.futuro)return'';return`<tr><td class="muted">OS (Equipamentos)</td><td>${L.map(o=>`<a href="${esc(h('os='+o.id))}" class="code">${esc(o.id)}</a> <span class="pill${['concluída','cancelada'].includes(o.status)?'':' warn'}">${esc(o.status)}</span> `).join('')}<a class="b sm" target="_blank" rel="noopener" href="${esc(h('novaOS='+encodeURIComponent(JSON.stringify({equipamento:e.equipamento,titulo:(c?.nome||codigoEf(e))+(e.descricao?': '+String(e.descricao).slice(0,80):''),descricao:e.descricao||'',origem:{tipo:'paradas',ref:e.id,resumo:`Parada de ${br(e.dia)} ${e.turno||''} · ${n0(e.minutos)} min`,link:vacAquiHref('evento='+e.id)}}))))}">+ Abrir OS</a></td></tr>`})()}${typeof vacNovaAcaoBotao==='function'?`<tr><td class="muted">Planner</td><td>${vacNovaAcaoBotao(acaoPlanner('evento',null,e.id,Cad.eqNome(e.equipamento)+' · '+(c?.nome||codigoEf(e))+' · '+br(e.dia),[e],{eq:e.equipamento,cod:codigoEf(e),ordem:e.ordem}),'+ Ação no Planner')}</td></tr>`:''}${e.ordem?`<tr><td class="muted">Ordem</td><td><span class="code">${esc(e.ordem)}</span> ${typeof vacFichaBotao==='function'?vacFichaBotao(e.ordem):''}</td></tr>`:''}<tr><td class="muted">Início · fim</td><td>${esc(e.inicio||'—')} · ${esc(e.fim||'—')}</td></tr>
   <tr><td class="muted">Tempo total de parada</td><td>${n0(e.minutos)} min${(e.ocorrencias||1)>1?` · ${e.ocorrencias} ocorrências`:''}</td></tr>
   <tr><td class="muted">Espera · reparo</td><td>${fmtMin(t.esperaMin)} · ${fmtMin(t.reparoMin)}</td></tr><tr><td class="muted">O que aconteceu</td><td>${esc(e.descricao||'—')}</td></tr>
   ${e.obs?`<tr><td class="muted">Observação</td><td>${esc(e.obs)}</td></tr>`:''}<tr><td class="muted">Apontado por</td><td>${esc(e.por||'—')} · ${esc(e.origem)}</td></tr>
@@ -45186,30 +45243,63 @@ function abrirEvento(id){const e=eventosTodos().find(x=>x.id===id);if(!e)return 
  const read=()=>({trocouPeca:$('#tTroca').value===''?null:$('#tTroca').value==='1',componente:$('#tComp').value.trim(),modo:$('#tModo').value.trim(),acao:$('#tAcao').value.trim(),os:$('#tOS').value.trim(),tecnico:$('#tTec').value.trim(),
   esperaMin:$('#tEsp').value===''?null:+$('#tEsp').value,reparoMin:$('#tRep').value===''?null:+$('#tRep').value,codigoValidado:$('#tCod').value||null,causa:$('#tCausa').value.trim(),causaConfirmada:$('#tConf').checked||null});
  let ini=null;const md=modal({title:'Parada · '+br(e.dia),body,wide:true,guard:()=>JSON.stringify(read())!==ini,
-  buttons:[...(e.origem==='manual'||e.origem==='tally'?[{t:'Excluir parada',crit:1,fn:()=>{if(!confirm('Excluir esta parada lançada aqui?'))return false;Store.commit({k:'del',c:'eventos',ids:[e.id],aud:'excluiu parada '+e.id})}}]:[]),
+  buttons:[...(e.origem==='manual'||e.origem==='tally'?[{t:'Excluir parada',crit:1,fn:()=>{const j=de!==e.id&amp;&amp;(e.juntas||[]).find(x=>x.id===de);   /* aberta pelo número da juntada: exclui só ela */
+   if(!(j?paradaConfirma(de,e,`Excluir só a sua, de ${n0(j.minutos)} min? A ${e.id} continua valendo.`):confirm('Excluir esta parada lançada aqui?'+((e.juntas||[]).length?` A da outra estação, de ${n0(e.juntas[0].minutos)} min, passa a valer no lugar dela.`:''))))return false;const x=j?de:e.id;Store.commit({k:'del',c:'eventos',ids:[x],aud:'excluiu parada '+x})}}]:[]),
    {t:'Cancelar',fn:()=>{}},{t:'Salvar',pri:1,fn:()=>{const f=read();const tp=f.trocouPeca;
    if([f.esperaMin,f.reparoMin].some(v=>v!=null&amp;&amp;(!Number.isFinite(v)||v<0))){toast('Informe tempos de espera e reparo válidos.',1);return false}
+   {const d=!Store.data.eventos.some(x=>x.id===e.id)&amp;&amp;donaDaJunta(e.id,Store.data.eventos);if(d?!paradaConfirma(e.id,d,'O que já está preenchido nela não muda; o seu fica anotado. Salvar?'):de!==e.id&amp;&amp;!paradaConfirma(de,e,'Salvar a parte técnica dela?'))return false}   /* juntada à de outra estação */
    /* nome mostrado e não mudado mantém o ID; digitado (nome ou ID) passa pelo cadastro */
    const P=f.tecnico===nomeTec(t,e)&amp;&amp;(t.tecnicoId||t.tecnico||e.tecnicoForms)?{nome:f.tecnico,id:idTec(t,e)}:vacPessoa.deTexto(f.tecnico);f.tecnico=P.nome;f.tecnicoId=P.id;
    Store.commit({k:'mapf',c:'tecnico',id:e.id,f:{...f,trocouPeca:tp,por:user(),porId:vacPessoa.eu().id,em:new Date().toISOString()},aud:'parte técnica '+e.id});toast('Parte técnica salva')}}],
   onOpen:()=>{if(typeof vacFiltroSelect==='function')vacFiltroSelect($('#tCod'),{placeholder:'Buscar o código: digite parte do nome ou do número (ex.: setup)'});   /* 1.2.18 · PAR-BUSCA */
    ini=JSON.stringify(read());const a=$('#aplSug');if(a)a.onclick=()=>{$('#tCod').value=sug.sug;if(sug.e&amp;&amp;trocou(e)==null)$('#tTroca').value=''}}})}
-function novoEvento(pre={}){const eqs=Cad.eqs.filter(e=>e.ativo);
- const body=`<p class="muted small">Use só na transição ou para paradas que não vieram pelo Forms (ex.: engenharia). O Forms continua sendo a entrada do operador.</p>
- <div class="fgrid"><label>Data<input type="date" id="nDia" value="${pre.dia||todayISO()}"></label><label>Turno<select id="nTur">${Cad.turnos().map(t=>`<option>${t.codigo}</option>`).join('')}</select></label>
- <label class="w2">Equipamento<select id="nEq">${eqs.map(e=>`<option value="${esc(e.codigo)}">${esc(e.codigo)} · ${esc(e.nome)}</option>`).join('')}</select></label>
- <label class="w2">Código<select id="nCod" aria-label="Código da parada"></select></label><label>Início (hh:mm)<input id="nIni" placeholder="07:15"></label><label>Duração (min)<input id="nMin" type="number" min="1"></label><label>Ocorrências<input id="nVz" type="number" min="1" value="1"></label>
+/* AJUSTES (01/01/2027) · parada sugerida por outra página (#novaParada=, hoje a limpeza da Linha 360°): o formulário abre preenchido e só grava quando a pessoa clica em Lançar.
+   origemRef (aditivo) guarda de onde veio; a mesma origem nunca vira duas paradas, aqui nem na releitura da base (applyOp) */
+function jaDaOrigem(ref,L){return ref?L.find(e=>e.origemRef===ref&amp;&amp;!e.excluido)||null:null}
+/* a mesma origem lançada por duas estações: conta a que já está na base; a outra fica inteira em `juntas` (aditivo), à vista na ficha, sem somar minutos */
+function donaDaJunta(id,L){return(L||[]).find(e=>(e.juntas||[]).some(j=>j.id===id))||null}
+function juntaParada(dona,it){const{juntas,...x}=it,ja=(dona.juntas||[]).find(j=>j.id===it.id);if(ja&amp;&amp;ja.tecnico)x.tecnico=ja.tecnico;dona.juntas=[...(dona.juntas||[]).filter(j=>j.id!==it.id),x]}
+/* a parte técnica da segunda fica inteira na anotação e só ACRESCENTA à da primeira: campo vazio recebe, preenchido nunca é trocado. O código validado não entra:
+   a primeira já tem código, e trocá-lo mudaria a classe e o MTTR. Espera e reparo entram só se couberem na duração da primeira */
+const TEC_CAMPOS={trocouPeca:'Trocou peça',componente:'Componente',modo:'Modo',acao:'Ação',os:'OS',tecnico:'Técnico',esperaMin:'Espera',reparoMin:'Reparo',codigoValidado:'Código',causa:'Causa'};
+const tecTem=v=>v!=null&amp;&amp;v!=='';
+function tecAtual(D,dona){const t=(D.tecnico||{})[dona.id]||{};return{...t,trocouPeca:t.trocouPeca??dona.trocouPeca,componente:t.componente||dona.peca||'',tecnico:nomeTec(t,dona),tecnicoId:idTec(t,dona),codigoValidado:t.codigoValidado||dona.codigo}}
+function tecnicoDaJunta(D,dona,op){const j=dona.juntas.find(x=>x.id===op.id),t=j.tecnico||(j.tecnico={}),M=D.tecnico||(D.tecnico={}),a={...(M[dona.id]||{})},nova=!Object.keys(a).length,at=tecAtual(D,dona);let n=0;
+ for(const[k,v]of Object.entries(op.f)){if(tecTem(v))t[k]=v;else delete t[k]}
+ const poe=(k,v)=>{if(tecTem(v)){a[k]=v;n++}};
+ for(const k of['trocouPeca','componente','modo','acao','os','causa'])if(!tecTem(at[k]))poe(k,op.f[k]);
+ if(!at.tecnico&amp;&amp;!at.tecnicoId){poe('tecnico',op.f.tecnico);poe('tecnicoId',op.f.tecnicoId)}
+ for(const k of['esperaMin','reparoMin'])if(!tecTem(a[k])&amp;&amp;tecTem(op.f[k])&amp;&amp;(+a.esperaMin||0)+(+a.reparoMin||0)+ +op.f[k]<=dona.minutos)poe(k,op.f[k]);
+ if(op.f.causaConfirmada&amp;&amp;!a.causaConfirmada&amp;&amp;a.causa&amp;&amp;a.causa===op.f.causa)poe('causaConfirmada',true);
+ if(n){if(nova)for(const k of['por','porId','em'])if(tecTem(op.f[k]))a[k]=op.f[k];M[dona.id]=a}}
+/* o que a parte técnica da segunda tem de diferente da que vale */
+function tecnicoDif(D,dona,j){const t=j&amp;&amp;j.tecnico,a=tecAtual(D,dona);if(!t)return[];const v=(k,x)=>k==='trocouPeca'?(x?'sim':'não'):/Min$/.test(k)?fmtMin(x):k==='codigoValidado'?codLabel(x):String(x);
+ return Object.keys(TEC_CAMPOS).filter(k=>tecTem(t[k])&amp;&amp;(k==='tecnico'?(t.tecnicoId||t.tecnico)!==(a.tecnicoId||a.tecnico):t[k]!==a[k])).map(k=>`${TEC_CAMPOS[k]}: ${k==='tecnico'?nomeTec(t):v(k,t[k])}`)}
+const paradaConfirma=(de,a,acao)=>confirm(`A parada ${de} foi juntada à ${a.id}, lançada em outra estação para a mesma limpeza.\n\nA ${a.id} vale ${n0(a.minutos)} min, com ${codLabel(codigoEf(a))}. ${acao}`);
+function rotaNovaParada(txt){let p=null;try{p=JSON.parse(txt)}catch(e){}try{history.replaceState(history.state,'','#aba=eventos')}catch(e){}App.go('eventos');
+ if(!p||typeof p!=='object'||Array.isArray(p))return toast('Link de parada inválido',1);if(vacSemSessao())return vacLinkEspera.guarda('#novaParada='+encodeURIComponent(txt));if(!vacPodeAqui('lancar'))return toast('Seu perfil não permite lançar paradas. Nada foi gravado.',1);
+ const s=(k,n)=>typeof p[k]==='string'?p[k].slice(0,n):'',ja=jaDaOrigem(s('origemRef',200),Store.data.eventos);if(ja){toast('Esta parada já foi lançada. Nada foi repetido.');return abrirEvento(ja.id)}
+ if([...document.querySelectorAll('#nSug')].some(x=>x.isConnected&amp;&amp;x.dataset.ref===s('origemRef',200)))return;
+ novoEvento({dia:/^\d{4}-\d{2}-\d{2}$/.test(s('dia',10))?p.dia:'',turno:s('turno',20),equipamento:s('equipamento',40),codigo:s('codigo',10),inicio:parseHora(s('inicio',5))||'',minutos:+p.minutos>0?Math.round(+p.minutos):'',descricao:s('descricao',300),origemRef:s('origemRef',200),origemResumo:s('origemResumo',200)})}
+function novoEvento(pre={}){const eqs=Cad.eqs.filter(e=>e.ativo),sug=!!pre.origemRef,v=k=>esc(String(pre[k]??'')),semEq=sug&amp;&amp;!eqs.some(e=>e.codigo===pre.equipamento),semTur=sug&amp;&amp;!Cad.turnos().some(t=>t.codigo===pre.turno);
+ const body=`${sug?`<p class="small" id="nSug" data-ref="${v('origemRef')}"><b>Sugestão: ${v('origemResumo')}</b>. Confira e clique em Lançar; sem isso, nada é gravado.</p>`:'<p class="muted small">Use só na transição ou para paradas que não vieram pelo Forms (ex.: engenharia). O Forms continua sendo a entrada do operador.</p>'}
+ <div class="fgrid"><label>Data<input type="date" id="nDia" value="${pre.dia||todayISO()}"></label><label>Turno<select id="nTur">${semTur?'<option value="">Escolha…</option>':''}${Cad.turnos().map(t=>`<option${t.codigo===pre.turno?' selected':''}>${t.codigo}</option>`).join('')}</select></label>
+ <label class="w2">Equipamento<select id="nEq">${semEq?'<option value="">Escolha…</option>':''}${eqs.map(e=>`<option value="${esc(e.codigo)}"${e.codigo===pre.equipamento?' selected':''}>${esc(e.codigo)} · ${esc(e.nome)}</option>`).join('')}</select></label>
+ <label class="w2">Código<select id="nCod" aria-label="Código da parada"></select></label><label>Início (hh:mm)<input id="nIni" placeholder="07:15" value="${v('inicio')}"></label><label>Duração (min)<input id="nMin" type="number" min="1" value="${v('minutos')}"></label><label>Ocorrências<input id="nVz" type="number" min="1" value="1"></label>
  <label>Trocou peça?<select id="nTp"><option value="">—</option><option value="1">Sim</option><option value="0">Não</option></select></label>
- <label class="wf">O que aconteceu<input id="nDesc"></label></div><p id="nCodInfo" class="small muted"></p>`;
+ <label class="wf">O que aconteceu<input id="nDesc" value="${v('descricao')}"></label></div><p id="nCodInfo" class="small muted"></p>`;
  modal({title:'Lançar parada',body,onOpen:()=>{const ci=$('#nCod'),eq=$('#nEq');
   /* PARADAS-DIA · lista com busca no lugar do código digitado: primeiro os códigos da máquina, depois os outros. Velocidade e Qualidade não se lançam em minutos (como na ficha) */
   const cods=Cad.codes.filter(x=>x.ativo&amp;&amp;!['calculada','emPecas'].includes(x.classe)),op=x=>`<option value="${esc(x.codigo)}">${esc([x.numero,x.codigo].filter(Boolean).join(' '))} · ${esc(x.nome)}</option>`;
   const info=()=>{const x=ci.value&amp;&amp;Cad.code(ci.value);$('#nCodInfo').innerHTML=!x?'':Cad.aplica(x.codigo,eq.value)?'O código vale para esta máquina.':'<span class="hl1">O código não está na matriz desta máquina.</span>'};
   const lista=()=>{const v=ci.value,sim=cods.filter(x=>Cad.aplica(x.codigo,eq.value)),nao=cods.filter(x=>!sim.includes(x));ci.innerHTML='<option value="">— escolha o código —</option>'+(nao.length?`<optgroup label="Desta máquina">${sim.map(op).join('')}</optgroup><optgroup label="Outros códigos">${nao.map(op).join('')}</optgroup>`:sim.map(op).join(''));ci.value=v;info()};
-  lista();eq.onchange=lista;ci.onchange=info;vacFiltroSelect(ci,{placeholder:'Nome, número ou letras (ex.: sensor, 801, FME)'})},
+  lista();if(sug){ci.value=parseCodigo(String(pre.codigo||'').toUpperCase())||'';info()}eq.onchange=lista;ci.onchange=info;vacFiltroSelect(ci,{placeholder:'Nome, número ou letras (ex.: sensor, 801, FME)'})},
   buttons:[{t:'Cancelar',fn:()=>{}},{t:'Lançar',pri:1,fn:()=>{const cod=$('#nCod').value;const min=+$('#nMin').value;const dia=$('#nDia').value;if(!cod||!(min>0)||!dia){toast('Informe data, código e duração',1);return false}
+   if(!vacPodeAqui('lancar')){toast(vacSemSessao()?'Entre com o seu ID e a sua senha para lançar. O que você preencheu continua aqui; nada foi gravado.':'Seu perfil não permite lançar paradas. Nada foi gravado.',1);if(vacSemSessao())try{vacLogin.abrir({pedido:true})}catch(e){}return false}
+   if(sug){if(!$('#nTur').value||!$('#nEq').value){toast('Escolha o turno e o equipamento',1);return false}if(jaDaOrigem(pre.origemRef,Store.data.eventos)){toast('Esta parada já foi lançada. Nada foi repetido.',1);return}
+    const ig=eventosTodos().filter(e=>e.dia===dia&amp;&amp;e.turno===$('#nTur').value&amp;&amp;codigoEf(e)===cod);if(ig.length&amp;&amp;!confirm(`Já existe parada ${cod} em ${br(dia)}, ${$('#nTur').value}: ${ig.map(e=>Cad.eqNome(e.equipamento)+', '+e.minutos+' min').join('; ')}.\n\nLançar outra mesmo assim?`))return false}
    const n=Math.max(1,+$('#nVz').value||1);const ini=parseHora($('#nIni').value);
-   Store.commit({k:'list',c:'eventos',items:[{id:uid('M-'),origem:n>1?'tally':'manual',dia,turno:$('#nTur').value,inicio:ini,fim:ini&amp;&amp;n===1?somaHora(ini,min):null,minutos:min,ocorrencias:n,equipamento:$('#nEq').value,codigo:cod,descricao:$('#nDesc').value.trim(),trocouPeca:$('#nTp').value===''?null:$('#nTp').value==='1',por:user(),registradoEm:new Date().toISOString()}],aud:'lançou parada'});toast('Parada lançada')}}]})}
+   Store.commit({k:'list',c:'eventos',items:[{id:uid('M-'),origem:n>1?'tally':'manual',dia,turno:$('#nTur').value,inicio:ini,fim:ini&amp;&amp;n===1?somaHora(ini,min):null,minutos:min,ocorrencias:n,equipamento:$('#nEq').value,codigo:cod,descricao:$('#nDesc').value.trim(),trocouPeca:$('#nTp').value===''?null:$('#nTp').value==='1',por:user(),registradoEm:new Date().toISOString(),...(sug?{origemRef:pre.origemRef,porId:vacPessoa.eu().id||''}:{})}],aud:sug?'lançou parada sugerida · '+pre.origemRef:'lançou parada'});toast('Parada lançada')}}]})}
 
 /* ---------- ações ---------- */
 function abrirAcao(id,pre={}){const a=id?Store.data.acoes.find(x=>x.id===id):{id:uid('A-'),status:'aberta',criadaEm:todayISO(),criadaPor:user(),...pre};if(!a)return;
@@ -45780,7 +45870,7 @@ async function vacAoVoltar(){
   if(inic!==Ext.inic?.geradoEm||oee!==Ext.oee?.geradoEm||revisao!==Store.data.rev||erro!==Store.lastErr)App.renderGuardando();
  }finally{atualizandoParadas=false}
 }
-function rota(){let h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){}if(!h)return;if(h.startsWith('pareto='))return abrirPareto(h.slice(7));const[k,v]=h.split('=');
+function rota(){let h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){}if(!h)return;if(h.startsWith('novaParada='))return rotaNovaParada(h.slice(11));if(h.startsWith('pareto='))return abrirPareto(h.slice(7));const[k,v]=h.split('=');
  if(k==='ordem'&amp;&amp;v){F.q=v;F.de=null;F.ate=null;return App.go('eventos')}
  if(k==='relatorio'){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}return setTimeout(()=>{const r=$('#btnRel');if(r)r.click()},900)}   /* 1.2.11 · Portal › Relatórios (compilado) */
  if(k==='tv')return TV.abrir();if(k==='teste')return modoTeste();if(k==='aba'&amp;&amp;VIEWS[v])return App.go(v);if(k==='equipamento'&amp;&amp;v)return abrirEquip(v);if(k==='evento'&amp;&amp;v)return abrirEvento(v);
@@ -45796,7 +45886,7 @@ async function iniciar(){applyTheme();wireCabecalho();$('#btnTheme').onclick=cyc
 $$('#nav [data-t]').forEach(b=>b.onclick=()=>b.dataset.t==='importar'&amp;&amp;typeof vacIrImportacao==='function'?vacIrImportacao('paradas'):App.go(b.dataset.t));
  if(vacDemo.ativo){Store.test=true;vacDemo.registrar('paradas',()=>({...Store.data,exports:calcExports(Store.data)}),d=>{Store.data=completar(d)},()=>{Ext.cad=vacDemo.ler('cad');Ext.cadFonte='teste';Ext.cadRev=Ext.cad.rev;Ext.oee=vacDemo.exports('oee');Ext.oeeOk=!!Ext.oee;Ext.equip=vacDemo.exports('equip');Ext.inic=vacDemo.exports('inic');Cad.build();App.render()});vacDemo.publicar('paradas')}else{await Store.init();await Ext.load()}F.init();/* PAR-ABA-LENTA (23/12/2026): com a leitura lenta a casca já pôs a aba pedida; a abertura redesenha a que está na tela, em vez de voltar à Visão geral */const pedida=App.tab!=='geral';App.go(App.tab,pedida);
  {const ai=!pedida&amp;&amp;typeof vacAbaInicial==='function'?vacAbaInicial('paradas'):null;if(ai){const[k,v]=ai.split('=');if(k==='aba'&amp;&amp;VIEWS[v])App.go(v)}}   /* 1.0.11 · aba inicial do perfil */
- rota();window.addEventListener('hashchange',rota);
+ rota();window.addEventListener('hashchange',rota);vacLinkEspera.vigia();
  setInterval(()=>{if(!document.hidden)vacAoVoltar()},60000);
  window.addEventListener('beforeunload',e=>{if(Store.queue.length&amp;&amp;Store.dir&amp;&amp;Store.perm){e.preventDefault();e.returnValue=''}})}
 /* 1.2.12 · na demonstração a 1ª tela era montada antes do kit (vacLayout) carregar: espera o documento terminar */
@@ -46080,7 +46170,10 @@ function validarBase(D){const e=[];if(!D||typeof D!=='object')return['não é um
 function osDoAtendimento(D,id){return D.os.find(o=>o.origem?.ref==='celular:'+id)||(D.os.find(o=>(o.apontamentos||[]).some(a=>a.id==='ap-'+id)))}
 const refPonto=(atendimento,ponto)=>'celular:'+atendimento+':p'+ponto;
 function applyOp(D,op){const ev=x=>{if(!D.eventos.some(e=>e.id===op.id))D.eventos.push({id:op.id,em:op.em,por:op.por,...x})};const up=(L,it,k='id')=>{const i=L.findIndex(x=>x[k]===it[k]);if(i>=0)L[i]={...L[i],...clone(it)};else L.push(clone(it))};
- if(op.k==='os'){if(!D.os.some(o=>o.id===op.it.id)){D.os.push(clone(op.it));ev({os:op.it.id,tipo:'criação',para:op.it.status})}}
+ if(op.k==='os'){const ja=D.os.some(o=>o.id===op.it.id)?null:osDaLimpeza(op.it.origem,D);
+  if(ja){if(!OS_TROCA.has(D))OS_TROCA.set(D,new Map());OS_TROCA.get(D).set(op.it.id,ja.id);   /* a 2ª estação não perde nada: o que ela escreveu fica na OS que já estava, e o resto da fila só acrescenta a ela (osSoma) */
+   const L=ja.apontamentos||(ja.apontamentos=[]),it=op.it;if(!L.some(a=>a.osUnida===it.id)){const de=ja.status,dif=osSoma(ja,it,op,1);if(ja.status!==de)ev({os:ja.id,tipo:'status',de,para:ja.status});for(const a of it.apontamentos||[])if(!L.some(x=>x.id===a.id))L.push(clone(a));L.push({id:'uni-'+it.id,osUnida:it.id,em:op.em||it.criadaEm,por:op.por||'',porId:op.porId||'',txt:[`Também aberta em outra estação, como ${it.id}: ${it.titulo||''}`,it.descricao,it.responsavel&amp;&amp;'Responsável: '+it.responsavel,it.programadaPara&amp;&amp;'Programada para '+br(it.programadaPara),it.sapNota&amp;&amp;'Nota SAP '+it.sapNota,...dif.filter(t=>/^(Tipo|Prioridade|Equipamento):/.test(t))].filter(Boolean).join('. ')})}}
+  else if(!D.os.some(o=>o.id===op.it.id)){D.os.push(clone(op.it));ev({os:op.it.id,tipo:'criação',para:op.it.status})}}
  else if(op.k==='fimCel'){
   const o=D.os.find(x=>x.id===op.ac);
   if(o&amp;&amp;D.eventos.some(e=>e.id===op.id))return D;
@@ -46115,16 +46208,34 @@ function applyOp(D,op){const ev=x=>{if(!D.eventos.some(e=>e.id===op.id))D.evento
  }
  else if(op.k==='rap'){const L=D.rapidos||(D.rapidos=[]),i=L.findIndex(x=>x.id===op.it.id);const it={...clone(op.it),gravadaEm:op.em,gravadaPor:op.por};if(i>=0)L[i]=it;else L.push(it)}
  else if(op.k==='rot'){const L=D.rotinas||(D.rotinas=[]),i=L.findIndex(x=>x.id===op.it.id);const it={...clone(op.it),gravadaEm:op.em,gravadaPor:op.por};if(i>=0)L[i]=it;else L.push(it)}
- else if(op.k==='osc'){const o=D.os.find(x=>x.id===op.ac);if(!o)return D;if(op.soAberta&amp;&amp;!OS_ABERTA.includes(o.status)&amp;&amp;!D.eventos.some(e=>e.id===op.id))return D;   /* concluir não passa por cima de quem já concluiu ou cancelou (osRecusadas avisa) */
- for(const[k,v]of Object.entries(op.f))o[k]=v;o.atualizadaEm=op.em;if(op.ap){const L=o.apontamentos||(o.apontamentos=[]);if(!L.some(x=>x.id===op.ap.id))L.push(clone(op.ap))}if(op.ev)ev({os:op.ac,...op.ev})}
- else if(op.k==='apont'){const o=D.os.find(x=>x.id===op.ac);if(!o)return D;const L=o.apontamentos||(o.apontamentos=[]);if(!L.some(x=>x.id===op.it.id))L.push(clone(op.it))}
+ else if(op.k==='osc'){const o=osDaOp(D,op);if(!o)return D;if(o.id!==op.ac){osAcrescenta(D,o,op);return D}
+  if(op.soAberta&amp;&amp;!OS_ABERTA.includes(o.status)&amp;&amp;!D.eventos.some(e=>e.id===op.id))return D;   /* concluir não passa por cima de quem já concluiu ou cancelou (osRecusadas avisa) */
+ for(const[k,v]of Object.entries(op.f))o[k]=v;o.atualizadaEm=op.em;if(op.ap){const L=o.apontamentos||(o.apontamentos=[]);if(!L.some(x=>x.id===op.ap.id))L.push(clone(op.ap))}if(op.ev)ev({os:o.id,...op.ev})}
+ else if(op.k==='apont'){const o=osDaOp(D,op);if(!o)return D;const L=o.apontamentos||(o.apontamentos=[]);if(!L.some(x=>x.id===op.it.id))L.push(clone(op.it))}
  else if(op.k==='tag'){const t=D.tags.find(x=>x.codigo===op.it.codigo);if(t)Object.assign(t,clone(op.it));else D.tags.push({vigencias:[],vigenciasDesativadas:[],...clone(op.it)})}
  else if(op.k==='tagvig'){const t=D.tags.find(x=>x.codigo===op.cod);/* 1.0.23 · A11 (auditoria 28/11/2026): na reaplicação da fila, segunda vigência da TAG com a mesma data de início não entra (a vigente deixaria de depender da data) */if(t&amp;&amp;!t.vigencias.some(v=>v.id===op.vig.id)){if(t.vigencias.some(v=>v.de===op.vig.de))console.warn('tagvig: vigência de '+op.cod+' começando em '+op.vig.de+' já existe; a outra fica de fora');else t.vigencias.push(clone(op.vig))}}
  else if(op.k==='tagdes'){const t=D.tags.find(x=>x.codigo===op.cod);if(!t)return D;const i=t.vigencias.findIndex(v=>v.id===op.vid);if(i>=0){const v=t.vigencias.splice(i,1)[0];(t.vigenciasDesativadas||(t.vigenciasDesativadas=[])).push({...v,desativadaEm:op.em,desativadaPor:op.por,motivo:op.motivo||''})}}
  else if(op.k==='pad')up(D.padroes,op.it);
- else if(op.k==='anom')up(D.anomalias,op.it);
+ else if(op.k==='anom'){const d=op.it.os&amp;&amp;!D.os.some(o=>o.id===op.it.os)&amp;&amp;osTroca(D,op.it.os);up(D.anomalias,d?{...op.it,os:d}:op.it)}
  return D}
 
+/* o mesmo item aberto por duas estações vira uma OS só: vale a que já está na base. A troca do número fica anotada (OS_TROCA, na fila; osUnida, no apontamento gravado)
+   para as outras alterações acharem a OS certa, inclusive depois de reler a base */
+const OS_TROCA=new WeakMap(),osTroca=(D,id)=>(OS_TROCA.get(D)||new Map()).get(id)||(D.os.find(o=>(o.apontamentos||[]).some(a=>a.osUnida===id))||{}).id;
+const osDaOp=(D,op)=>{const o=D.os.find(x=>x.id===op.ac);if(o)return o;const id=osTroca(D,op.ac),q=id&amp;&amp;D.os.find(x=>x.id===id);return q};   /* op.ac não muda: se a base mudar antes de gravar, a fila procura de novo */
+/* regra única da OS juntada: a segunda só ACRESCENTA à primeira. Campo vazio recebe; preenchido nunca é trocado; a situação só avança (cancelar a segunda encerra só ela).
+   Devolve o que ficou diferente, para anotar. nova: vem da abertura (campo em branco e situação inicial não são divergência) */
+const OS_ORDEM={aberta:0,programada:1,'em execução':2,'concluída':3},OS_CAMPOS={equipamento:'Equipamento',titulo:'O que fazer',descricao:'Detalhe',tipo:'Tipo',responsavel:'Responsável',prioridade:'Prioridade',programadaPara:'Programada para',sapNota:'Nota SAP'};
+function osSoma(a,f,op,nova){const tem=v=>v!=null&amp;&amp;v!=='',dif=[],mostra=(k,v)=>!tem(v)?'em branco':k==='programadaPara'?br(v):k==='tipo'?tpNome(v):k==='prioridade'?(PRIO.find(x=>x[0]===v)||[v,v])[1]:String(v);
+ for(const k in OS_CAMPOS)if(k in f&amp;&amp;k!=='responsavel'&amp;&amp;(f[k]??'')!==(a[k]??'')){if(!tem(a[k]))a[k]=f[k];else if(tem(f[k])||!nova)dif.push(`${OS_CAMPOS[k]}: ${mostra(k,f[k])} (aqui: ${mostra(k,a[k])})`)}
+ if('responsavel'in f||'responsavelId'in f){const q=x=>x.responsavelId||x.responsavel||'';if(!q(a)){if(q(f)){a.responsavel=f.responsavel||'';a.responsavelId=f.responsavelId||''}}else if(q(a)!==q(f)&amp;&amp;(q(f)||!nova))dif.push(`Responsável: ${nomeOS(f)||'em branco'} (aqui: ${nomeOS(a)})`)}
+ const p=f.status;if(p){if(OS_ORDEM[p]>OS_ORDEM[a.status]){a.status=p;if(p==='concluída')a.concluidaEm=f.concluidaEm||op.em}else if(p!==a.status&amp;&amp;!nova)dif.push(`Situação: ${osNome(p)} (aqui: ${osNome(a.status)})`);else if(p==='concluída'&amp;&amp;!nova)dif.push('Também concluída em '+brh(f.concluidaEm||op.em))}
+ return dif}
+function osAcrescenta(D,a,op){if(D.eventos.some(e=>e.id===op.id))return;const L=a.apontamentos||(a.apontamentos=[]),poe=x=>{if(!L.some(y=>y.id===x.id))L.push(clone(x))},de=a.status,dif=osSoma(a,op.f||{},op);if(op.ap)poe(op.ap);
+ if(dif.length)poe({id:'dv-'+op.id,osDe:op.ac,em:op.em,por:op.por||'',porId:op.porId||'',txt:`Na ${op.ac}, aberta em outra estação: ${dif.join('; ')}. A ${a.id} não mudou nisso.`});
+ a.atualizadaEm=op.em;const ev={id:op.id,em:op.em,por:op.por,os:a.id};D.eventos.push(de!==a.status?{...ev,tipo:'status',de,para:a.status}:{...ev,tipo:dif.length||op.ap?'apontamento':'edição'})}
+/* AJUSTES (01/01/2027) · OS de um item NOK da limpeza (origem cil|execução|item): uma só por item, aqui e na releitura da base; cancelada não conta */
+function osDaLimpeza(og,D){const r=String((og||{}).ref||'');return r.startsWith('cil|')?D.os.find(x=>x.origem&amp;&amp;x.origem.ref===r&amp;&amp;!/cancel/i.test(x.status||''))||null:null}
 /* ---------- Store: igual ao de Iniciativas (fila de operações, releitura, conferência das confirmadas) ---------- */
 /* HIST-2: fonte do histórico da auditoria desta página */
 if(typeof vacHistoricoAuditoria!=='undefined')vacHistoricoAuditoria.fonte('base',{pasta:()=>Store.sub(PAGE.backupDir,true),ativas:async()=>{const o=await Store.ler();return o?o.auditoria:null},de3152:/PAGE\.backupDir/});
@@ -46228,6 +46339,8 @@ const Store={origem:'',dir:null,dirName:'',perm:false,data:completar(vazio()),qu
     let chk=null;try{chk=await this.ler()}catch(e){}segue();
     if(!chk||chk.revId!==D.revId)continue;
     vacHistoricoAuditoria.confirmar('base',lote);
+    for(const o of ops)if(o.k==='os'&amp;&amp;!D.os.some(x=>x.id===o.it.id)){const d=osTroca(D,o.it.id);if(d)toast(`Outra estação já tinha aberto a ${d} para este item da limpeza. O que você registrou na ${o.it.id} (abertura, apontamentos e situação) foi acrescentado à ${d}, que está ${osNome(D.os.find(x=>x.id===d).status)}. O que era diferente ficou anotado nela, sem trocar nada.`,1)}
+    {const T=ops.filter(o=>o.k==='osc').map(o=>{const a=osDaOp(D,o);return a&amp;&amp;a.id!==o.ac&amp;&amp;(a.apontamentos||[]).find(x=>x.id==='dv-'+o.id)}).filter(Boolean);if(T.length)toast(T.map(a=>a.txt).join(' '),1)}
     vacConfirmou(feito,D,fresh);osRecusadas([...recusadas],D);if(this.fila)this.fila.confirmar(feito);const feitas=new Set(ops.map(o=>o.qid||o.id));this.queue=this.queue.filter(o=>!feitas.has(o.qid||o.id));if(this._recriar){this._recriar=false;this.dataRecriar=null;toast(vazia?'Base criada vazia em 00. Bases.':'Base recriada em 00. Bases com a cópia deste navegador.')}this.sumiu=false;vacGravou(this,fresh,D);this.conhecer(D);this.data=D;this.queue.forEach(op=>applyOp(this.data,op));this.baseFound=true;this.lastSaved=new Date();this.lastErr='';this.readErr='';this.cache();
     if(!this.queue.length&amp;&amp;!this.again)break;this.again=false}},{fora:async()=>{segue();await this.preparar();segue();if(this._semVinculo)throw new Error(VAC_SEM_VINCULO);await vacPerguntarCriar(this,PAGE,()=>this.ler())},deNovo:()=>setTimeout(()=>this.save(),1000)});   /* LINHA-SAVE-ABAS: uma aba por vez na mesma pasta; a pergunta "Vincular e gravar?" fica fora da trava (antes do laço e, se surgir dentro, com a trava solta); espera de no máximo 30 s */
    if(this.queue.length&amp;&amp;!this.again)this.lastErr=VAC_NAO_CONFIRMOU;
@@ -46665,14 +46778,14 @@ function viewOS(){if(String(App.f.eq||'').startsWith('area:')&amp;&amp;!areaEq()
  const h=hoje(),h7=addDias(h,7),ab0=D.os.filter(o=>eqCabe(App.f.eq,o.equipamento)&amp;&amp;osAberta(o)),venc=o=>o.programadaPara&amp;&amp;o.programadaPara>=h&amp;&amp;o.programadaPara<=h7,
   PZ={atr:o=>osAtrasadaEm(o,h),sete:venc,sem:o=>!o.programadaPara},C={'':ab0.length,atr:ab0.filter(PZ.atr).length,sete:ab0.filter(venc).length,sem:ab0.filter(PZ.sem).length};if(App.f.st==='abertas')L=L.filter(osAberta);else if(App.f.st)L=L.filter(o=>o.status===App.f.st);if(App.f.eq)L=L.filter(o=>eqCabe(App.f.eq,o.equipamento));if(App.f.pz&amp;&amp;PZ[App.f.pz])L=L.filter(o=>osAberta(o)&amp;&amp;PZ[App.f.pz](o));
  if(q)L=L.filter(o=>norm([o.id,o.titulo,o.descricao,o.responsavel,o.sapNota,(o.origem||{}).resumo].join(' ')).includes(q));L.sort((a,b)=>(osAberta(b)-osAberta(a))||(a.programadaPara||'9999').localeCompare(b.programadaPara||'9999'));
- const sel=App.osSel&amp;&amp;D.os.find(o=>o.id===App.osSel);
+ if(App.osSel&amp;&amp;!D.os.some(o=>o.id===App.osSel)){const d=osTroca(D,App.osSel);if(d){App.osJunta={de:App.osSel,id:d};App.osSel=d}}const sel=App.osSel&amp;&amp;D.os.find(o=>o.id===App.osSel);
  const chip=(k,n,cls)=>`<button type="button" class="os-ch${App.f.pz===k||(!App.f.pz&amp;&amp;k==='')?' on':''}${cls&amp;&amp;C[k]?' '+cls:''}" data-ospz="${k}" aria-pressed="${(App.f.pz||'')===k}"><b>${C[k]}</b> ${n}</button>`;
  return`<div class="os-k">${chip('','Abertas')}${chip('atr','Atrasadas','crit')}${chip('sete','Vencem em 7 dias')}${chip('sem','Sem data')}</div><div class="row barra"><select id="fSt"><option value="abertas"${App.f.st==='abertas'?' selected':''}>Abertas</option><option value=""${!App.f.st?' selected':''}>Todas</option>${OS_ST.map(([v,n])=>`<option value="${v}"${App.f.st===v?' selected':''}>${n}</option>`).join('')}</select>
   <select id="fEq"><option value="">Equipamento: todos</option>${areaEq().lista.length?`<optgroup label="Área (com subsistemas)">${areaEq().lista.map(a=>`<option value="area:${esc(a.codigo)}"${App.f.eq==='area:'+a.codigo?' selected':''}>Área ${esc(a.rotulo)}</option>`).join('')}</optgroup>`:''}${eqs().map(e=>`<option value="${esc(e.codigo)}"${App.f.eq===e.codigo?' selected':''}>${esc(e.codigo)} · ${esc(e.nome)}</option>`).join('')}</select><input id="fQ2" placeholder="Buscar" value="${esc(App.f.q2||'')}"><span class="sp"></span><button class="b" id="osEnvCel" title="Manda ao celular a lista das OS abertas (QR ou arquivo): o app avisa quando já existe OS aberta no equipamento">Enviar OS ao celular</button><button class="b" id="osImpCel" title="Lê o QR do app Manutenção pela webcam ou abre o arquivo do celular">Importar do celular</button><button class="b pri" id="osNova">+ Abrir OS</button></div>
  <div class="lay${sel?' comdet':''}"><div>${osTabela(L,h)}</div>${sel?`<aside class="card det" data-vira-de="os|${esc(sel.id)}">${osDetalhe(sel)}</aside>`:''}</div>`}
 function osDetalhe(o){const ev=Store.data.eventos.filter(e=>e.os===o.id).sort((a,b)=>String(b.em).localeCompare(String(a.em))),ab=osAberta(o),org=o.origem||{};
  return`<div class="row"><span class="pill">${esc(tpNome(o.tipo))}</span><span class="pill ${osCls(o.status)}">${esc(osNome(o.status))}</span><span class="sp"></span><span class="code small muted">${esc(o.id)}</span><button class="b sm" data-fx>✕</button></div>
- <h2 class="dt">${esc(o.titulo)}</h2><p class="small"><span class="code">${esc(o.equipamento)}</span> ${esc(eqNome(o.equipamento))}${o.descricao?' · '+esc(o.descricao):''}</p>
+ ${App.osJunta&amp;&amp;App.osJunta.id===o.id?`<p class="small" role="status" data-osjunta>A ${esc(App.osJunta.de)}, que você abriu, foi juntada a esta. O que você mudar aqui vale para a ${esc(o.id)}.</p>`:''}<h2 class="dt">${esc(o.titulo)}</h2><p class="small"><span class="code">${esc(o.equipamento)}</span> ${esc(eqNome(o.equipamento))}${o.descricao?' · '+esc(o.descricao):''}</p>
  <div class="row btns">${ab?OS_ST.filter(s=>OS_ABERTA.includes(s[0])&amp;&amp;s[0]!==o.status).map(s=>`<button class="b sm" data-st="${s[0]}">${s[1]}</button>`).join('')+'<button class="b sm pri" data-st="concluída">Concluir</button><button class="b sm crit" data-st="cancelada">Cancelar</button>':'<button class="b sm" data-st="aberta">Reabrir</button>'}<button class="b sm" data-ed>Editar</button></div>
  <div class="sec2"><h4>Origem</h4><div class="small">${org.tipo==='paradas'?`Evento do Paradas <span class="code">${esc(org.ref||'')}</span>`:org.tipo==='anomalia'?'Anomalia AM/TPM':'Aberta aqui'}${org.resumo?' · '+esc(org.resumo):''}${vacLinkSeguro(org.link)?` · <a href="${esc(vacLinkSeguro(org.link))}">abrir na origem ↗</a>`:''}</div></div>
  <div class="sec2"><h4>Programação</h4><div class="small">Responsável ${esc(nomeOS(o)||'—')} · prioridade ${esc((PRIO.find(x=>x[0]===o.prioridade)||[0,'—'])[1])} · programada ${br(o.programadaPara)}${o.sapNota?` · nota/OS SAP PM <span class="code">${esc(o.sapNota)}</span>`:''}${o.concluidaEm?' · concluída '+brh(o.concluidaEm):''}</div></div>
@@ -46768,7 +46881,8 @@ function formOS(o0,p={}){const ed=!!o0,o=o0||{equipamento:p.equipamento||App.eq|
   <label>Responsável<input id="oR" list="dlPessoasOS" value="${esc(nomeOS(o))}"><datalist id="dlPessoasOS">${vacPessoa.opcoes(esc)}</datalist></label><label>Prioridade<select id="oP">${PRIO.map(([v,n])=>`<option value="${v}"${o.prioridade===v?' selected':''}>${n}</option>`).join('')}</select></label>
   <label>Programada para<input type="date" id="oZ" value="${esc(o.programadaPara||'')}"></label><label><span>Nota/OS SAP PM ${help('Opcional: o número da nota ou da OS no SAP PM, quando a manutenção abre lá também. Guardado como texto.')}</span><input id="oS" value="${esc(o.sapNota||'')}"></label></div>`,
   aoAbrir:bg=>{if(ed)ini=ler(bg)},acao:bg=>{const f=ler(bg);if(!f.equipamento||!f.titulo){toast('Escolha o equipamento e diga o que fazer',1);return false}
-   if(ed){/* só o que a pessoa mexeu: o que outra estação mudou nos outros campos fica */const m={};for(const k in f)if(f[k]!==ini[k])m[k]=f[k];if('responsavel'in m||'responsavelId'in m){m.responsavel=f.responsavel;m.responsavelId=f.responsavelId}if(Object.keys(m).length)Store.commit({k:'osc',ac:o0.id,f:m,ev:{tipo:'edição'}});return}
+   if(ed){const d=!Store.data.os.some(x=>x.id===o0.id)&amp;&amp;osTroca(Store.data,o0.id);if(d&amp;&amp;!osConfirma(o0.id,Store.data.os.find(x=>x.id===d),'O que já está preenchido nela não muda; o seu valor fica anotado. Gravar'))return false;/* só o que a pessoa mexeu: o que outra estação mudou nos outros campos fica */const m={};for(const k in f)if(f[k]!==ini[k])m[k]=f[k];if('responsavel'in m||'responsavelId'in m){m.responsavel=f.responsavel;m.responsavelId=f.responsavelId}if(Object.keys(m).length)Store.commit({k:'osc',ac:o0.id,f:m,ev:{tipo:'edição'}});return}
+   const dela=osDaLimpeza(o.origem,Store.data);if(dela){App.osSel=dela.id;toast(`Este item da limpeza já tem a ${dela.id}. Nada foi repetido.`,1);return}
    const it={id:novoId('OS'),...f,status:f.programadaPara?'programada':'aberta',origem:o.origem||{tipo:'manual'},criadaEm:new Date().toISOString(),criadaPor:user()||'',criadaPorId:vacPessoa.eu().id,apontamentos:[]};
    Store.commit({k:'os',it});if(p.anomalia)Store.commit({k:'anom',it:{...p.anomalia,os:it.id}});App.osSel=it.id;toast('OS aberta: '+it.id)}})}
 /* 1.0.22 · MAN-01 (pedido do responsável, 22/11/2026): importar o atendimento do app "Manutenção" (QR pela webcam, leitor comum vacQR, ou
@@ -47058,15 +47172,17 @@ function concluirOS(o){const ja=$('.mod-bg #ocFeito');if(ja)return ja.focus();  
   /* OS-DONO (01/01/2027): quem conclui é quem clicou. A pessoa mudou ou saiu durante a leitura: nada é gravado nem fica na fila (contrato 8: compara o ID) */
   const quem=vacPessoa.eu().id;
   (async()=>{await Store.reload();if(!bg.isConnected)return;if(vacPessoa.eu().id!==quem)return naoDa('A pessoa mudou durante a leitura da base. '+id+' não foi concluída e nada foi gravado.');const n=Store.data.os.find(x=>x.id===id);
-  if(!n)return naoDa('A '+id+' não está mais na base. Nada foi alterado.');if(n.status!==visto)return naoDa(`${id} mudou em outra estação: agora está ${osNome(n.status)}. Nada foi alterado.`);
+  const d=!n&amp;&amp;osTroca(Store.data,id);if(!n&amp;&amp;!d)return naoDa('A '+id+' não está mais na base. Nada foi alterado.');if(d&amp;&amp;!osConfirma(id,Store.data.os.find(x=>x.id===d),'O que você escreveu entra nela. Concluir'))return;if(n&amp;&amp;n.status!==visto)return naoDa(`${id} mudou em outra estação: agora está ${osNome(n.status)}. Nada foi alterado.`);
   const em=new Date().toISOString();if($('#apNovo')&amp;&amp;$('#apNovo').value.trim()===dig)$('#apNovo').value='';
-  mudaOS(n,'concluída',txt||m?{id:uid('a'),txt:txt||'Concluída no computador',em,por:user()||'',porId:vacPessoa.eu().id,...(m?{consertoMin:+m}:{})}:null);$('[data-x]',bg).click()})().catch(e=>toast(e.message||String(e),1)).finally(()=>{bt.disabled=false});return false}})}
+  mudaOS(n||{id,status:visto},'concluída',txt||m?{id:uid('a'),txt:txt||'Concluída no computador',em,por:user()||'',porId:vacPessoa.eu().id,...(m?{consertoMin:+m}:{})}:null);$('[data-x]',bg).click()})().catch(e=>toast(e.message||String(e),1)).finally(()=>{bt.disabled=false});return false}})}
 /* conclusão que esperava na fila e encontrou a OS já concluída ou cancelada no arquivo: nada foi alterado; o que a pessoa digitou aparece para ela decidir */
 const osRecusada=(op,D)=>!!op.soAberta&amp;&amp;!D.eventos.some(e=>e.id===op.id)&amp;&amp;D.os.some(o=>o.id===op.ac);
 function osRecusadas(ops,D){for(const op of ops){const o=D.os.find(x=>x.id===op.ac);
  const ap=op.ap,dig=ap?[ap.txt,ap.consertoMin!=null?'conserto '+durM(ap.consertoMin):''].filter(Boolean).join(' · '):'';
  toast(`${o.id} já estava ${osNome(o.status)} em outra estação. Nada foi alterado.`,1);
  janela({titulo:o.id+' não foi concluída daqui',ok:'Entendi',corpo:`<p>Outra estação já tinha deixado a OS como <b>${esc(osNome(o.status))}</b>. Nada foi alterado.</p>${dig?`<p>O que você digitou e não foi gravado: “${esc(dig)}”. Se fizer falta, registre em “O que foi feito”, na OS.</p>`:''}`,acao:()=>{}})}}
+/* a OS aberta aqui foi juntada à de outra estação: o que se fizer daqui em diante mexe na outra, então pergunta antes, com a situação dela agora */
+const osConfirma=(de,a,acao)=>confirm(`A ${de} foi juntada à ${a.id}, aberta em outra estação para o mesmo item.\n\nA ${a.id} está ${osNome(a.status)}${nomeOS(a)?', com '+nomeOS(a):''}. ${acao} mesmo assim?`);
 const mudouFora=m=>{toast(m,1);renderGuardando()};
 function ligar(){const O=id=>Store.data.os.find(o=>o.id===id);ligarRot();
  /* 3.1.3 · EQ-TROCA: o item clicado fica destacado na hora (e a ficha atual esmaecida) e a troca vem no quadro seguinte, depois de pintar;
@@ -47094,16 +47210,18 @@ function ligar(){const O=id=>Store.data.os.find(o=>o.id===id);ligarRot();
  if(!App.gavKey){App.gavKey=1;document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&amp;&amp;App.gav&amp;&amp;!document.querySelector('.mod-bg')){const c=App.gav;App.gav=null;render();const b=document.querySelector('[data-eqgav="'+c+'"]');if(b)b.focus()}})}
  $$('[data-fsub]').forEach(x=>x.onclick=ev=>{ev.preventDefault();App.fsub=x.dataset.fsub;render()});
  $$('[data-eqos]').forEach(x=>x.onclick=e=>{e.preventDefault();App.f.eq=x.dataset.eqos;App.f.st='abertas';ir('os')});
- $$('[data-osb]').forEach(x=>x.onclick=ev=>{ev.stopPropagation();const k=x.dataset.osb;App.osSel=App.osSel===k&amp;&amp;App.tab==='os'?null:k;if(App.tab!=='os')ir('os');else render()});
- $$('[data-os]').forEach(x=>x.onclick=()=>{App.osSel=App.osSel===x.dataset.os&amp;&amp;App.tab==='os'?null:x.dataset.os;if(App.tab!=='os')ir('os');else render()});
+ $$('[data-osb]').forEach(x=>x.onclick=ev=>{ev.stopPropagation();App.osJunta=null;const k=x.dataset.osb;App.osSel=App.osSel===k&amp;&amp;App.tab==='os'?null:k;if(App.tab!=='os')ir('os');else render()});
+ $$('[data-os]').forEach(x=>x.onclick=()=>{App.osJunta=null;App.osSel=App.osSel===x.dataset.os&amp;&amp;App.tab==='os'?null:x.dataset.os;if(App.tab!=='os')ir('os');else render()});
  $$('[data-osir]').forEach(x=>x.onclick=e=>{e.preventDefault();App.osSel=x.dataset.osir;ir('os')});
  $$('[data-an2os]').forEach(x=>x.onclick=()=>{const a=Store.data.anomalias.find(y=>y.id===x.dataset.an2os);if(!a)return mudouFora('Esta anomalia não está mais na base. Nada foi alterado.');if(a.os)return mudouFora('Esta anomalia já tem a '+a.os+', aberta em outra estação. Nada foi alterado.');formOS(null,{equipamento:a.equipamento,titulo:'Anomalia: '+a.descricao.slice(0,80),descricao:a.descricao,tipo:'anomalia',origem:{tipo:'anomalia',ref:a.id,resumo:'Anomalia de '+brh(a.em)},anomalia:a})});
  const tag=(c,f)=>{const t=Store.data.tags.find(t=>t.codigo===c);if(!t)return mudouFora('A TAG '+c+' não está mais na base. Nada foi alterado.');f(t)};$$('[data-tagv]').forEach(x=>x.onclick=()=>tag(x.dataset.tagv,formTagVig));$$('[data-tagh]').forEach(x=>x.onclick=()=>tag(x.dataset.tagh,tagHist));
  $$('[data-ospz]').forEach(x=>x.onclick=()=>{const k=x.dataset.ospz;App.f.pz=App.f.pz===k?'':k;if(k)App.f.st='abertas';render()});
  const fs=$('#fSt');if(fs){fs.onchange=()=>{App.f.st=fs.value;render()};$('#fEq').onchange=e=>{App.f.eq=e.target.value;render()};const q2=$('#fQ2');q2.oninput=()=>{App.f.q2=q2.value;clearTimeout(q2._t);q2._t=setTimeout(()=>{render();const x=$('#fQ2');x.focus();x.setSelectionRange(x.value.length,x.value.length)},250)}}
- const o=App.osSel&amp;&amp;O(App.osSel);if(o&amp;&amp;$('.det')){const id=o.id,visto=o.status,agora=f=>{const n=O(id);if(!n)return mudouFora('A '+id+' não está mais na base. Nada foi alterado.');f(n)};
-  $$('.det [data-st]').forEach(b=>b.onclick=()=>agora(n=>n.status!==visto?mudouFora(`${id} mudou em outra estação: agora está ${osNome(n.status)}. Nada foi alterado.`):b.dataset.st==='concluída'?concluirOS(n):mudaOS(n,b.dataset.st)));$('.det [data-fx]').onclick=()=>{App.osSel=null;render()};$('.det [data-ed]').onclick=()=>agora(n=>formOS(n));
-  const ap=()=>{const t=$('#apNovo').value.trim();if(t)Store.commit({k:'apont',ac:id,it:{id:uid('a'),txt:t,em:new Date().toISOString(),por:user()||''}})};$('#apAdd').onclick=ap;$('#apNovo').onkeydown=e=>{if(e.key==='Enter')ap()}}
+ const o=App.osSel&amp;&amp;O(App.osSel);if(o&amp;&amp;$('.det')){const id=o.id,visto=o.status,agora=(f,acao,st)=>{let n=O(id);if(!n){const d=osTroca(Store.data,id);n=d&amp;&amp;O(d);if(!n)return mudouFora('A '+id+' não está mais na base. Nada foi alterado.');App.osJunta={de:id,id:d};App.osSel=d}
+   else if(st&amp;&amp;n.status!==visto)return mudouFora(`${id} mudou em outra estação: agora está ${osNome(n.status)}. Nada foi alterado.`);
+   const j=App.osJunta&amp;&amp;App.osJunta.id===n.id&amp;&amp;App.osJunta;if(j&amp;&amp;st&amp;&amp;st!=='aberta'&amp;&amp;!osAberta(n))return mudouFora(`A ${j.de} foi juntada à ${n.id}, que já está ${osNome(n.status)}. Nada foi alterado.`);if(j&amp;&amp;!osConfirma(j.de,n,acao))return;f(n)};
+  $$('.det [data-st]').forEach(b=>b.onclick=()=>agora(n=>b.dataset.st==='concluída'?concluirOS(n):mudaOS(n,b.dataset.st),b.dataset.st==='cancelada'?'Cancelar a '+(App.osSel||id):'Mudar para '+osNome(b.dataset.st),b.dataset.st));$('.det [data-fx]').onclick=()=>{App.osJunta=null;App.osSel=null;render()};$('.det [data-ed]').onclick=()=>agora(n=>formOS(n),'Editar');
+  const ap=()=>{const t=$('#apNovo').value.trim();if(t)agora(n=>Store.commit({k:'apont',ac:n.id,it:{id:uid('a'),txt:t,em:new Date().toISOString(),por:user()||'',porId:vacPessoa.eu().id}}),'Apontar')};$('#apAdd').onclick=ap;$('#apNovo').onkeydown=e=>{if(e.key==='Enter')ap()}}
  const cc=$('#cConn');if(cc)cc.onclick=()=>Store.dir&amp;&amp;!Store.perm?Store.reconnect():Store.pick();const cs=$('#cSave');if(cs)cs.onclick=async()=>{await Store.reload();await Store.save();render()};const cb=$('#cBk');if(cb)cb.onclick=()=>Store.backupAgora();
  const ct=$('#cTeste');if(ct)ct.onclick=()=>vacDemo.entrar();const cx=$('#cSairT');if(cx)cx.onclick=()=>{location.hash='';location.reload()}}
 
@@ -47130,9 +47248,10 @@ function rota(){let h=location.hash.slice(1);if(!h)return;let k,v,vr='';const i=
  if(k==='aba'){const j=vr.indexOf('&amp;eq='),a=dec(j<0?vr:vr.slice(0,j)),q=j<0?'':dec(vr.slice(j+4));if(ABAS.some(x=>x[0]===a)){App.tab=a;if(q)App.eq=q;return render()}}
  if((k==='eq'||k==='equipamento')&amp;&amp;v){App.tab='equip';App.eq=v;history.replaceState(history.state,'','#aba=equip');return render()}
  if(k==='os'&amp;&amp;v){App.tab='os';App.osSel=v;App.f.st='';return render()}
+ if(k==='novaOS'&amp;&amp;vacSemSessao()){history.replaceState(history.state,'','#aba=os');App.tab='os';render();return vacLinkEspera.guarda('#novaOS='+encodeURIComponent(v||''))}
  if(k==='novaOS'){let p={};try{p=v?JSON.parse(v):{}}catch(e){toast('Link de OS inválido',1)}if(!p||typeof p!=='object')p={};if(p.origem&amp;&amp;p.origem.link&amp;&amp;!vacLinkSeguro(p.origem.link)){delete p.origem.link;toast('O link de origem recebido não é um endereço seguro e foi descartado.',1)}history.replaceState(history.state,'','#aba=os');App.tab='os';render();   /* juiz do #396: o mesmo link com o formulário dele ainda aberto traz esse para a frente, com o digitado */
  const ja=[...document.querySelectorAll('.mod-bg')].find(b=>b.dataset.rota===v&amp;&amp;b.isConnected);if(ja){document.body.appendChild(ja);const f=ja.querySelector('input,select,textarea');if(f)f.focus();return}formOS(null,p);{const bg=document.body.lastElementChild;if(bg&amp;&amp;bg.classList.contains('mod-bg'))bg.dataset.rota=v}}}
-window.addEventListener('hashchange',rota);
+window.addEventListener('hashchange',rota);vacLinkEspera.vigia();
 PAGE.busca=q=>{const k=norm(q),R=[];for(const o of Store.data.os)if(norm(o.id+' '+o.titulo+' '+o.equipamento+' '+(o.sapNota||'')).includes(k))R.push({tipo:'OS',txt:o.titulo,sub:`${o.id} · ${o.equipamento} · ${osNome(o.status)}`,go:()=>{App.osSel=o.id;App.f.st='';ir('os')}});
  for(const t of Store.data.tags)if(norm(t.codigo+' '+t.proposito+' '+((vigDe(t)||{}).nomeMes||'')).includes(k))R.push({tipo:'TAG',txt:t.codigo,sub:t.proposito,go:()=>{App.eq=t.equipamento;ir('equip')}});return R.slice(0,20)};
 /* busca comum (Ctrl K): equipamento abre a ficha aqui */
@@ -48608,6 +48727,7 @@ tr.cil-fora td{background:color-mix(in srgb,var(--crit) 9%,transparent)}
 .cil-clt{width:100%;border-collapse:collapse;font-size:8pt;margin-bottom:4mm}.cil-clt th,.cil-clt td{border:.25mm solid var(--ln);padding:1mm 2mm;text-align:left;height:5mm;font-size:8.2pt}.cil-clt th{background:var(--bg);font-size:7pt;text-transform:uppercase;color:var(--g)}.cil-clt tr.fora td{background:#FDF4F4;color:#C62828}
 /* 3.3.0 · Plano do dia, tempos, desafios de qualidade e validades (tela com os tokens da marca; folha A4 em papel branco) */
 .cil-subs{margin:var(--sp-12,12px) 0 var(--sp-4,4px)}.cil-subs .fm-sb{min-width:0;padding:0 var(--sp-12,12px)}@media(max-width:760px){.cil-subs .fm-seg{display:flex;flex-wrap:wrap}.cil-subs .fm-sb{flex:1 0 auto}}
+.cil-cab .cil-eqt{border:0;margin:0;padding:0;min-width:0;display:block}.cil-eqt legend{font-weight:600;padding:0}.cil-eqt .row{gap:var(--sp-8,8px) var(--sp-16,16px);align-items:center}.fm-campos .cil-eqt label.cil-ck{min-height:44px}
 .fm-campos label.cil-ck{display:flex;flex-direction:row;align-items:center;gap:var(--sp-8,8px)}.fm-campos label.cil-ck input{width:auto;min-height:0}
 .cil-it .cil-t>.pill{justify-self:start}
 .cil-ag td{text-align:center}.cil-ag td.code,.cil-ag td:nth-child(2),.cil-ag td:nth-child(3){text-align:left}.cil-ag th.cil-hoje,.cil-ag td.cil-hoje{background:color-mix(in srgb,var(--accent) 10%,transparent)}.cil-agc td{min-width:64px}
@@ -51453,7 +51573,7 @@ function cilCelLin(x,e=App.cil.e||{}){if(!x||!x.porId)return'';const fez=[x.porI
  return`<div class="cil-celq" data-celq>${x.eraNok?`<p><span class="pill warn">Era NOK</span> ${esc(x.nokObs||'')}</p>`:''}${mud?`<p><span class="pill info">Mudado na plataforma</span> No celular era ${esc(val?x.valorCel||'sem medida':x.vCel.toUpperCase())}.</p>`:''}<p class="small muted">${L.join(' · ')}</p>${cilMedQ(e,x)}</div>`}
 /* OS e ação já criadas a partir desta pergunta: pela origem publicada por Equipamentos e Iniciativas, ou pelo nº digitado no item */
 const cilRef=(e,id)=>'cil|'+e.id+'|'+id,cilSisHref=(s,hash)=>{const x=(typeof systems==='function'?systems():[]).find(y=>y.id===s);return x&amp;&amp;typeof sysHref==='function'?sysHref(x,hash):'#'};
-function cilVinculo(e,id,tipo){const L=tipo==='os'?(Ext.equip||{}).os:(Ext.inic||{}).acoes,a=(L||[]).find(x=>x&amp;&amp;x.origem&amp;&amp;x.origem.ref===cilRef(e,id));if(a)return{id:String(a.id),st:String(a.status||''),href:cilSisHref(tipo==='os'?'equip':'inic',(tipo==='os'?'os=':'acao=')+encodeURIComponent(a.id))};const n=tipo==='os'&amp;&amp;((e.itens||{})[id]||{}).os;return n?{id:String(n),st:'',href:''}:null}
+function cilVinculo(e,id,tipo){const L=tipo==='os'?(Ext.equip||{}).os:(Ext.inic||{}).acoes,a=(L||[]).find(x=>x&amp;&amp;x.origem&amp;&amp;x.origem.ref===cilRef(e,id)&amp;&amp;!/cancel/i.test(x.status||''));if(a)return{id:String(a.id),st:String(a.status||''),href:cilSisHref(tipo==='os'?'equip':'inic',(tipo==='os'?'os=':'acao=')+encodeURIComponent(a.id))};const n=tipo==='os'&amp;&amp;((e.itens||{})[id]||{}).os;return n?{id:String(n),st:'',href:''}:null}
 const cilVincHtml=v=>v.href?`<a class="b" href="${esc(v.href)}" target="_blank" rel="noopener">Abrir ${esc(v.id)}</a>`:`<b>${esc(v.id)}</b>`;
 function cilNovoDados(e,i,x,eq){const mt=cilMontada(e);return{equipamento:eq,titulo:('Anomalia CIL '+i.id+': '+i.o).slice(0,90),descricao:`Limpeza e organização ${e.id} (${mt?'checklist montado '+e.nome:'Nível '+e.nivel}, ${cilData(e.dia)}). ${i.id} · ${i.o}. ${(x||{}).obs||''}`.slice(0,400),tipo:'anomalia',origem:{tipo:'linha360',ref:cilRef(e,i.id),resumo:'Limpeza '+(mt?'parcial':'N'+e.nivel)+' · '+e.id+' · '+i.id,link:typeof vacAquiHref==='function'?vacAquiHref('aba=cil'):''}}}
 const cilOsHref=(e,i,x,eq)=>cilSisHref('equip','novaOS='+encodeURIComponent(JSON.stringify(cilNovoDados(e,i,x,eq))));
@@ -51632,7 +51752,7 @@ function cilPlanoHtml(){const S=App.cil,p=S.plano||(S.plano=cilPlanoPadrao()),R=
   <label class="cil-ck w2"><input type="checkbox" id="cilPlTroca"${p.troca?' checked':''}> Hoje tem troca de catálogo ou setup (puxa as tarefas de troca)</label>
   <label class="cil-ck w2"><input type="checkbox" id="cilPlEmDia"${p.naoVenc?' checked':''}> Incluir também atividades ainda em dia (se sobrar tempo)</label>
   <label>Organizar por<select id="cilPlOrd">${CIL_ORG.map(([v,t])=>`<option value="${v}"${(p.org||'pont')===v?' selected':''}>${t}</option>`).join('')}</select></label>
-  <label class="cil-ck w2"><input type="checkbox" id="cilPlDiv"${p.porPessoa?' checked':''}> Ver na tela um checklist por pessoa (divide as atividades entre as ${R.pessoas} pessoas e deixa escolher quem faz cada um). Para só imprimir, use "Impressão" no topo.</label></fieldset>
+  <label class="cil-ck w2"><input type="checkbox" id="cilPlDiv"${p.porPessoa?' checked':''}> Ver na tela um checklist por pessoa (divide as atividades entre as ${R.pessoas} pessoas e deixa escolher quem faz cada um). Para só imprimir, use "Impressão" no topo.</label></fieldset>${cilEqTurnoHtml(p)}
   <p class="small muted">${esc(CIL_DIAS[R.dow])} · a troca de catálogo é marcada aqui (a leitura da Produção ainda não está ligada). Pontuação = ${nf(CIL_PESOS.atraso,2)} × atraso/3 + ${nf(CIL_PESOS.criticidade,2)} × criticidade/3 + ${nf(CIL_PESOS.efetividade,2)} × efetividade/3.</p></form>
  <p class="small" id="cilPlResumo"><b title="Atrasadas: conta só a cota por semana, quinzena ou mês">${esc(cilPlanoResumo(R))}</b></p><p class="small muted" id="cilPlAtrDica">Atrasadas, neste total: só as de cota por semana, quinzena ou mês. A pílula ATRASADA vale para toda frequência.</p>
  <div class="l3-top"><div class="l3-k"><span class="l">Capacidade</span><span class="v">${cilHm(R.cap)}</span><span class="s">${cilHm(R.tempoDisp)} × ${R.pessoas} pessoa${R.pessoas>1?'s':''}</span></div>
@@ -51646,12 +51766,20 @@ function cilPlanoHtml(){const S=App.cil,p=S.plano||(S.plano=cilPlanoPadrao()),R=
  <div class="card"><h3>Atividades escolhidas (${R.esc.length})</h3>${R.esc.length?`<div class="tw"><table class="t cil-plt" id="cilPlEsc">${cab}<tbody>${org==='pont'?R.esc.map(c=>linha(c)).join(''):corpo(R.esc.map(c=>({i:c.i,c})))}</tbody></table></div>`:'<p class="small muted">Nada vencido cabe no tempo e na equipe informados. Aumente o tempo ou marque "incluir em dia".</p>'}</div>`}
  <div class="card"><h3>Ficam para depois (${R.fora.length})</h3>${R.fora.length?`<div class="tw"><table class="t cil-plt" id="cilPlFora">${cab}<tbody>${R.fora.map(c=>linha(c)).join('')}</tbody></table></div>`:'<p class="small muted">Nenhuma.</p>'}</div>
  <p class="small muted">Marcar "Feito" grava o registro da data e do turno (início do turno) e atualiza o vencimento; OK numa execução também conta. ${esc(CIL_SEMENTE.avisoEstimativas||'')}</p>`}
+/* AJUSTES (01/01/2027) · equipe da limpeza pelo cadastro: pessoas ativas do turno do plano. Marcar preenche quem faz cada checklist (ID) e o número de pessoas; o campo Pessoas continua editável */
+const CIL_EQ_MAX=10,cilEqTurno=t=>t?vacPessoa.lista().filter(u=>u.ativo!==false&amp;&amp;String(u.turno||'')===String(t)).sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||''),'pt-BR')):[];
+function cilEqTurnoHtml(p){const L=cilEqTurno(p.turno),S=new Set((p.nomes||[]).slice(0,Math.max(1,+p.pessoas||1)).map(String));
+ return`<fieldset class="cil-eqt" id="cilEqTurno"><legend>Equipe do turno, pelo cadastro</legend>${L.length?`<div class="row wf">${L.map(u=>`<label class="cil-ck"><input type="checkbox" data-cileqp="${esc(String(u.codigo))}"${S.has(String(u.codigo))?' checked':''}> ${esc(u.nome)}</label>`).join('')}${L.length>1?'<button type="button" class="b sm" id="cilEqTodos">Marcar todos</button>':''}</div><p class="small muted">Quem for marcado entra no plano e no número de pessoas. Sem marcar ninguém, vale o número digitado.</p>`:`<p class="small muted">Ninguém ativo neste turno no cadastro. Informe o número de pessoas ou ponha o turno de cada pessoa em Administração.</p>`}</fieldset>`}
+function cilEqMarca(ids){const p=cilPlanoLer();if(ids.length>CIL_EQ_MAX){toast(`A limpeza aceita até ${CIL_EQ_MAX} pessoas. Nada mudou.`,1);return render()}
+ const do_=new Set(cilEqTurno(p.turno).map(u=>String(u.codigo))),fica=(p.nomes||[]).slice(0,Math.max(1,+p.pessoas||1)).map(String).filter(x=>x&amp;&amp;(ids.includes(x)||!do_.has(x))),N=[...fica,...ids.filter(x=>!fica.includes(x))].slice(0,CIL_EQ_MAX);
+ p.nomes=N;if(N.length)p.pessoas=N.length;p.eqCad=!!ids.length;render()}
 function cilPlanoLer(){const S=App.cil,p=S.plano||(S.plano=cilPlanoPadrao()),v=s=>{const x=$(s);return x?x:null};if(!$('#cilPlForm'))return p;
- const d=v('#cilPlData');if(d&amp;&amp;/^\d{4}-\d{2}-\d{2}$/.test(d.value))p.data=d.value;const tu=v('#cilPlTurno');if(tu)p.turno=tu.value;
+ const d=v('#cilPlData');if(d&amp;&amp;/^\d{4}-\d{2}-\d{2}$/.test(d.value))p.data=d.value;const tu=v('#cilPlTurno');let outro=false;if(tu){outro=p.eqCad&amp;&amp;tu.value!==p.turno;p.turno=tu.value}
  const te=v('#cilPlTempo');if(te)p.tempo=Math.max(0,Math.min(600,Math.round(+te.value||0)));const pe=v('#cilPlPes');if(pe)p.pessoas=Math.max(1,Math.min(10,Math.round(+pe.value||1)));
  const tr=v('#cilPlTroca');if(tr)p.troca=tr.checked;const nv=v('#cilPlEmDia');if(nv)p.naoVenc=nv.checked;
  const og=v('#cilPlOrd');if(og&amp;&amp;CIL_ORG.some(x=>x[0]===og.value))p.org=og.value;const dv=v('#cilPlDiv');if(dv)p.porPessoa=dv.checked;
- const ns=$$('[data-cilplpes]');if(ns.length){p.nomes=(p.nomes||[]).slice();ns.forEach(x=>{p.nomes[+x.dataset.cilplpes]=x.value})}return p}
+ const ns=$$('[data-cilplpes]');if(ns.length){p.nomes=(p.nomes||[]).slice();ns.forEach(x=>{p.nomes[+x.dataset.cilplpes]=x.value})}
+ if(outro){p.nomes=[];p.eqCad=false}   /* a equipe marcada era do outro turno */return p}
 /* ---------- Tempos e equipe ---------- */
 function cilTemposHtml(){const eq=cilEquipe(),A=cilItens(),Ls=[1,2,3].map(n=>cilDoNivel(A,n)),soma=L=>L.reduce((s,i)=>s+(+i.min||0),0);
  const grupos=new Map();for(const i of A){const k=i.equip||'GERAL';if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(i)}const T={dia:0,sem:0,troca:0,n:0};
@@ -52142,15 +52270,26 @@ function cilCatalogoHtml(pc){const grp=cilGrupo()!=='cat';let g0=null;const L=ci
   ${C.map(c=>`<tr data-cilcl="${esc(c.id)}"><td class="code">${esc(c.id)}</td><td>${esc(c.parametro)}</td><td>N${+c.nivel||1}</td>${['unidade','nominal','min','max'].map(k=>`<td><input data-c="${k}" maxlength="20" value="${esc(c[k]??'')}"${dis} aria-label="${k} de ${esc(c.parametro)}"></td>`).join('')}<td><input data-c="ativo" type="checkbox"${c.ativo!==false?' checked':''}${dis} aria-label="${esc(c.id)} ativo"></td></tr>`).join('')}</tbody></table></div>
   ${pc?'<div class="row wf mt"><button class="b pri" id="cilCatSalvar">Salvar alterações do catálogo</button><span class="small cil-ns" id="cilCatNs" role="status"></span></div>':''}
   ${hist.length?`<h4 class="cil-h4">Últimas alterações</h4><ul class="l3-li">${hist.map(h=>{const m=h.mudou||{},p=k=>(m[k]||[])[1];return`<li><span class="code">${esc(h.alvo)}</span><span>${h.tipo==='novo'?`<b>Criado:</b> ${esc(p('o')||'')} · ${esc(cilCatNome(p('cat')))} · N${esc(p('nivel')??'')} · ${esc(p('min')??'')} min`:esc(Object.entries(m).map(([k,[a,b]])=>`${k==='essencial'?'obrigatória':k}: ${cilHistV(a)} → ${cilHistV(b)}`).join(' · '))}</span><span class="sp"></span><span class="small muted">${esc(brh(h.em))} · ${esc(cilPes(h.porId,h.por))}</span></li>`}).join('')}</ul>`:''}</details>`}
+/* AJUSTES (01/01/2027) · depois de concluir, a limpeza sugere a OS de cada NOK e a parada 203 CIL. Só links: o formulário abre preenchido em Equipamentos ou no Paradas
+   e quem grava é a pessoa, lá. O que já existe (pela origem; na parada, também pelo dia, turno e código) aparece como feito e não é sugerido de novo */
+function cilParada203(e,eqS){const ex=Ext.par;if(!ex||!Array.isArray(ex.eventos))return{lido:false};const c=((vacCad()||{}).paradas||[]).find(p=>String(p.numero)==='203'),cod=String((c||{}).codigo||'CIL'),cb=ex.eventosCobertura;
+ const L=ex.eventos,ja=L.find(x=>x.origemRef==='cil|'+e.id)||L.find(x=>x.dia===e.dia&amp;&amp;String(x.turno)===String(e.turno)&amp;&amp;x.codigo===cod&amp;&amp;(x.equipamento==='LINHA'||x.equipamento===eqS));   /* a 203 de outra máquina não é a desta limpeza */return{lido:true,cod,ja,fora:!!(cb&amp;&amp;cb.de&amp;&amp;e.dia<cb.de)}}
+function cilSugHtml(e,eq){if(e.status!=='concluida')return'';const L=[],I=e.itens||{};
+ if(cilPode('lancar')&amp;&amp;!cilCelVelho(e,{}))for(const i of cilItensExec(e)){if((I[i.id]||{}).v!=='nok'||cilVinculo(e,i.id,'os'))continue;L.push(`<li data-cilsug="os|${esc(i.id)}"><div class="row wf cil-bar"><span class="pill warn">OS</span><span class="cil-celt"><b>${esc(i.id)}</b> ${esc(i.o)}<small>${esc((I[i.id]||{}).obs||'')}</small></span><span class="sp"></span><a class="b" href="${esc(cilOsHref(e,i,I[i.id],eq||(cilEquipCad(i)||{}).codigo||''))}" target="_blank" rel="noopener">Conferir e abrir OS</a></div></li>`)}
+ const min=cilReal(e);if(min>0&amp;&amp;vacPode('paradas','lancar')){const mt=cilMontada(e),eqS=eq||(mt?'':'LINHA'),P=cilParada203(e,eqS);
+  if(P.ja)L.push(`<li data-cilsug="parada-ja"><div class="row wf cil-bar"><span class="pill ok">Parada</span><span class="cil-celt">Já existe parada 203 CIL neste dia e turno, com ${nf(P.ja.minutos)} min.</span><span class="sp"></span><a class="b" href="${esc(cilSisHref('paradas','evento='+encodeURIComponent(P.ja.id)))}" target="_blank" rel="noopener">Ver parada</a></div></li>`);
+  else if(!P.fora){const d={dia:e.dia,turno:e.turno||'',equipamento:eqS,codigo:P.cod||'CIL',inicio:String(e.inicio||'').slice(11,16),minutos:min,descricao:`Limpeza ${e.id} · ${mt?e.nome:'Nível '+e.nivel}`.slice(0,300),origemRef:'cil|'+e.id,origemResumo:`limpeza ${e.id}, ${cilData(e.dia)}`};
+   L.push(`<li data-cilsug="parada"><div class="row wf cil-bar"><span class="pill warn">Parada</span><span class="cil-celt"><b>203 CIL</b>, ${nf(min)} min. Lance só se a máquina ou a linha parou para esta limpeza.${P.lido?'':'<small>Paradas não foi lido: confira lá se já existe.</small>'}</span><span class="sp"></span><a class="b" href="${esc(cilSisHref('paradas','novaParada='+encodeURIComponent(JSON.stringify(d))))}" target="_blank" rel="noopener">Conferir e lançar parada</a></div></li>`)}}
+ return L.length?`<section class="card cil-cel" id="cilSug" aria-label="Sugestões desta limpeza"><h3>Sugestões desta limpeza</h3><p class="small muted">Nada é gravado até você confirmar na outra página.</p><ul class="cil-cell">${L.join('')}</ul></section>`:''}
 function vCilExec(){const S=App.cil,e=S.e,[sc,stx]=cilExecEstado(),ro=e.status!=='aberta'||!cilPode('lancar'),dis=ro?' disabled':'',L=cilItensExec(e),C=cilCLExec(e),mt=cilMontada(e),I=e.itens||{},r=cilResumo(e),st=CIL_ST[e.status]||CIL_ST.aberta,EP=cilEstExec(e);
  const decorrido=e.inicio&amp;&amp;!e.fim&amp;&amp;e.status==='aberta'?(()=>{const a=cilMin(e.inicio),b=cilMin(agoraLocal());return a!=null&amp;&amp;b!=null&amp;&amp;b>=a?b-a:null})():null,real=r.real??decorrido,pct=r.total?Math.round(r.aval/r.total*100):0;
  const tn=turnoEm(e.inicio,e.turno),virou=e.inicio&amp;&amp;tn&amp;&amp;tn.dia!==e.inicio.slice(0,10);
  const eq=e.ponto&amp;&amp;P(e.ponto)?eqDoPonto(P(e.ponto)).lista[0]||'':'';
- const osHref=i=>cilOsHref(e,i,I[i.id],eq||(e.origemCelular?(cilEquipCad(i)||{}).codigo||'':'')),osJa=i=>e.origemCelular?cilVinculo(e,i.id,'os'):null;
+ const osHref=i=>cilOsHref(e,i,I[i.id],eq||(cilEquipCad(i)||{}).codigo||''),osJa=i=>cilVinculo(e,i.id,'os');
  const grp=cilGrupo(),ger=cilGerais(e),bloq=mt&amp;&amp;!ro?cilSemBloqueio(e):[];
  return`<div class="vk-hd"><div><h2>${mt?esc(e.nome)+' <span class="pill warn">Parcial</span>'+(e.origemCelular?' <span class="pill info">Celular</span>':'')+cilForaSelo(e):esc(cilNivel(e.nivel).nome)}</h2><p>Execução <b>${esc(e.id)}</b> · <span class="pill ${st[1]}">${esc(st[0])}</span> · ${r.total} itens · ${r.previsto} min somados · previsto ${cilHm(r.tempoEq)} com ${r.equipe} pessoa${r.equipe>1?'s':''}</p>${mt?`<p class="small cil-mparc">${esc(cilMtTexto(e.niveis||[],e.cheio).replace(/\.?$/,'.'))} O OK dos itens do equipamento conta no Plano do dia.</p>`:''}</div><span class="sp"></span>
   <div class="row wf"><button class="b" id="cilVolta">Voltar</button>${cilImpSel(e)}<button class="b" id="cilImpE">Imprimir / PDF</button><button class="b" id="cilJson">Salvar JSON</button><button class="b" id="cilCsv">Exportar CSV</button>${e.status==='aberta'&amp;&amp;!ro?'<button class="b" id="cilSalvar">Salvar</button><button class="b pri" id="cilConcluir">Concluir execução</button>':''}${e.status==='concluida'?'<button class="b" id="cilReabrir">Reabrir</button>':''}</div></div>
- <p id="cilSt" class="cil-mst ${sc}" role="status">${esc(stx)}</p>${cilRascHtml()}${cilConfHtml(e)}${cilCelCab(e,eq)}
+ <p id="cilSt" class="cil-mst ${sc}" role="status">${esc(stx)}</p>${cilRascHtml()}${cilConfHtml(e)}${cilCelCab(e,eq)}${cilSugHtml(e,eq)}
  <div class="l3-top"><div class="l3-k ${pct===100?'ok':''}"><span class="l">Progresso</span><span class="v">${pct}%</span><span class="s">${r.aval} de ${r.total} avaliados</span><div class="cil-bar-p" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div></div>
   <div class="l3-k ${real!=null&amp;&amp;real>r.tempoEq?'warn':''}"><span class="l">Tempo previsto × real</span><span class="v">${real??'—'}<small> min</small></span><span class="s">${cilHm(r.tempoEq)} previstos com ${r.equipe} pessoa${r.equipe>1?'s':''}${decorrido!=null?' · em andamento':''}</span>${cilMedLin(e)}</div>
   <div class="l3-k ${r.nok?'crit':r.aval?'ok':''}"><span class="l">Resultado</span><span class="v">${r.pctOk!=null?nf(r.pctOk,r.pctOk%1?1:0)+'%':'—'}<small> OK</small></span><span class="s">${r.ok} OK · ${r.nok} NOK · ${r.na} NA</span></div>
@@ -52171,7 +52310,7 @@ function vCilExec(){const S=App.cil,e=S.e,[sc,stx]=cilExecEstado(),ro=e.status!=
  <div class="card cil-lista${mt?' cil-cart':''}" id="cilItens">${(mt?cilMtBlocos(L):cilAgrupar(L,grp)).flatMap(g=>g.L.map((i,k)=>{const x=I[i.id]||{},hd=k?'':`<h4 class="cil-h4">${esc(g.rot)}${!mt&amp;&amp;grp==='cat'?'':` <span>· ${cilGrupoConta(g)}</span>`}</h4>`;
   return`${hd}<div class="cil-it${x.v==='nok'?' nok':''}" data-cili="${esc(i.id)}"><span class="code">${esc(i.id)}</span><div class="cil-t"><div class="cil-nm"><b>${esc(i.o)}</b>${cilPilulas(i,cilEstReg(EP(i.id),x.v,cilFechada(e)))}</div>${i.gmp?' <span class="pill info">GMP</span>':''}${cilSelo(i)} <span class="small muted">${mt?'':'· '}N${+i.nivel||1} · ${+i.min||0} min${(+i.pessoas||1)>1?' × '+i.pessoas+' pessoas':''} · ${esc(i.resp||'')}${i.equip&amp;&amp;i.equip!=='GERAL'?' · '+esc(cilEquipTxt(i)):''}</span><div class="small">${esc(i.como)}</div><div class="small muted">Critério: ${esc(i.crit)}</div></div>
    <span class="fm-seg" role="radiogroup" aria-label="Avaliação de ${esc(i.id)}">${(i.cat==='QUA'?CIL_AV_QUA:CIL_AV).map(([k,t,dsc])=>`<button type="button" role="radio" class="fm-sb ${k==='nok'?'nc':k}${x.v===k?' on':''}" data-cilav="${esc(i.id)}" data-v="${k}" aria-checked="${x.v===k}" title="${dsc}"${dis}>${t}</button>`).join('')}</span>
-   <div class="cil-obs-w"><input data-cilobs="${esc(i.id)}" maxlength="300" value="${esc(x.obs||'')}" placeholder="${x.v==='nok'?'Anomalia encontrada (obrigatório)':'Observação'}"${dis} aria-label="Observação de ${esc(i.id)}">${x.v==='nok'?`<input data-cilos="${esc(i.id)}" maxlength="40" value="${esc(x.os||'')}" placeholder="Nº da OS/anomalia"${dis} aria-label="OS de ${esc(i.id)}">${(v=>v&amp;&amp;v.href?cilVincHtml(v):`<a class="b sm" href="${esc(osHref(i))}" target="_blank" rel="noopener" data-cilnovaos="${esc(i.id)}" title="Abre Equipamentos com a OS de anomalia preenchida (você confere e grava lá); depois informe o número aqui">Abrir anomalia/OS em Equipamentos</a>`)(osJa(i))}`:''}</div>${i.cat==='QUA'?cilDesafioTela(i,x,dis,e):''}${e.origemCelular?cilCelLin(x):''}${cilConfHtml(e,i.id)}</div>`})).join('')}</div>
+   <div class="cil-obs-w"><input data-cilobs="${esc(i.id)}" maxlength="300" value="${esc(x.obs||'')}" placeholder="${x.v==='nok'?'Anomalia encontrada (obrigatório)':'Observação'}"${dis} aria-label="Observação de ${esc(i.id)}">${x.v==='nok'?`<input data-cilos="${esc(i.id)}" maxlength="40" value="${esc(x.os||'')}" placeholder="Nº da OS/anomalia"${dis} aria-label="OS de ${esc(i.id)}">${(v=>v?v.href?cilVincHtml(v):'':`<a class="b sm" href="${esc(osHref(i))}" target="_blank" rel="noopener" data-cilnovaos="${esc(i.id)}" title="Abre Equipamentos com a OS de anomalia preenchida (você confere e grava lá); depois informe o número aqui">Abrir anomalia/OS em Equipamentos</a>`)(osJa(i))}`:''}</div>${i.cat==='QUA'?cilDesafioTela(i,x,dis,e):''}${e.origemCelular?cilCelLin(x):''}${cilConfHtml(e,i.id)}</div>`})).join('')}</div>
  ${mt&amp;&amp;!ro?`<div class="cil-prog" data-cilpe id="cilProg" role="status"><b>${r.aval} de ${r.total} avaliadas</b><div class="cil-bar-p"><i style="width:${pct}%"></i></div>${bloq.length?`<p id="cilBloq">SEG-02 ainda sem OK. Confira o bloqueio de energia antes de ${esc(bloq.join(', '))}.</p>`:''}</div>`:''}
  ${C.length?`${vacLayout.sec('02','Center Line','Valor medido; fora da faixa só quando mín. e máx. estão preenchidos')}
  <div class="card"><div class="tw"><table class="t" id="cilCLt"><thead><tr><th scope="col">Parâmetro</th><th scope="col">Unidade</th><th scope="col">Nominal</th><th scope="col">Mín.</th><th scope="col">Máx.</th><th scope="col">Medido</th><th scope="col">Situação</th></tr></thead><tbody>
@@ -52575,7 +52714,7 @@ function ligarCil(){requestAnimationFrame(cilPe);const S=App.cil;if(!S)return;ci
  on('#cilEquipe','onchange',()=>{S.equipe=Math.max(1,+$('#cilEquipe').value||3);render()});
  /* Plano do dia */
  ['#cilPlData','#cilPlTurno','#cilPlTempo','#cilPlPes','#cilPlTroca','#cilPlEmDia','#cilPlOrd','#cilPlDiv'].forEach(s=>on(s,'onchange',()=>{cilPlanoLer();render()}));
- $$('[data-cilplpes]').forEach(x=>x.onchange=()=>{cilPlanoLer();render()});
+ $$('[data-cilplpes]').forEach(x=>x.onchange=()=>{cilPlanoLer();render()});{const M=()=>$$('[data-cileqp]');M().forEach(x=>x.onchange=()=>cilEqMarca(M().filter(y=>y.checked).map(y=>y.dataset.cileqp)));on('#cilEqTodos','onclick',()=>cilEqMarca(M().map(y=>y.dataset.cileqp)))}
  /* o valor reposto pelo redesenho (telaGuarda) não dispara o change do navegador: ao sair do campo ou no Enter, vale do mesmo jeito */
  $$(CIL_PL_DIG).forEach(x=>{const vale=()=>setTimeout(()=>{if(x.isConnected&amp;&amp;x.value!==x.defaultValue)x.onchange()},0);x.onblur=vale;x.onkeydown=e=>{if(e.key==='Enter')vale()}});
  $$('[data-cilfeito]').forEach(c=>c.onchange=()=>{const p=cilPlanoLer();if(cilMarcarFeito(c.dataset.cilfeito,p.data,p.turno,c.checked)===false){c.checked=!c.checked;return}toast(c.checked?'Feito registrado em '+cilData(p.data):'Registro desmarcado');render()});
@@ -53487,7 +53626,7 @@ window.VAC_GUIA.linha = {
 <!-- fim vac-cabecalho v2 -->
 <main class="wrap" id="main"></main>
 <div class="toasts" id="toasts"></div>
-<script type="application/json" id="vac-planejado">{"nota":"Projetos de melhoria, projetos grandes e compra de máquina. Escopo ainda não definido: esta lista de abas é provisória.","entrega":"Depois das outras fases do plano de evolução; o escopo será desenhado antes.","docs":["docs/PLANO-DE-MELHORIAS.md"],"hoje":[{"txt":"Ações de perdas","pagina":"perdas","hash":"aba=acoes","obs":"no Waste"},{"txt":"Ações de paradas","pagina":"paradas","hash":"aba=acoes","obs":"em Paradas"}],"abas":[{"id":"lista","aba":"Projetos","grupo":"Operação","itens":["Lista e ficha do projeto: tipo, dono, ganho esperado, prazo","Situação de cada projeto"]},{"id":"cronograma","aba":"Cronograma","grupo":"Gestão","itens":["Marcos e prazos","Atrasos"]},{"id":"acoes","aba":"Ações","grupo":"Gestão","itens":["Ações dos projetos","Ligação com Waste, Paradas e Produção"]},{"id":"relatorios","aba":"Relatórios","grupo":"Gestão","itens":["Resumo para a diretoria"]}]}</script>
+<script type="application/json" id="vac-planejado">{"nota":"Projetos de melhoria, projetos grandes e compra de máquina. Escopo ainda não definido: esta lista de abas é provisória.","entrega":"Depois das outras fases do plano de evolução; o escopo será desenhado antes.","docs":["PENDENCIAS.md"],"hoje":[{"txt":"Ações de perdas","pagina":"perdas","hash":"aba=acoes","obs":"no Waste"},{"txt":"Ações de paradas","pagina":"paradas","hash":"aba=acoes","obs":"em Paradas"}],"abas":[{"id":"lista","aba":"Projetos","grupo":"Operação","itens":["Lista e ficha do projeto: tipo, dono, ganho esperado, prazo","Situação de cada projeto"]},{"id":"cronograma","aba":"Cronograma","grupo":"Gestão","itens":["Marcos e prazos","Atrasos"]},{"id":"acoes","aba":"Ações","grupo":"Gestão","itens":["Ações dos projetos","Ligação com Waste, Paradas e Produção"]},{"id":"relatorios","aba":"Relatórios","grupo":"Gestão","itens":["Resumo para a diretoria"]}]}</script>
 <script>
 const PAGE={id:"projetos",titulo:"Projetos · Projetos de melhoria e investimentos",tituloCurto:"Projetos",subtitulo:"Projetos de melhoria e investimentos",versao:"3.0.0",baseFile:"projetos-base.json",backupDir:"00. Backups/Projetos",estado:"construcao",estadoNota:"Escopo a desenhar: projetos de melhoria, projetos grandes e compra de máquina."};
 PAGE.busca=q=>{const k=norm(q),R=[];for(const a of PLANO.abas){if(norm(a.aba+' '+(a.itens||[]).join(' ')).includes(k))R.push({tipo:'Aba',txt:a.aba,sub:'em construção',go:()=>show(a.id)});
@@ -66934,6 +67073,8 @@ const diaDoInstante=v=>{const d=new Date(v);return isNaN(d)?String(v||'').slice(
 /* CEL-05 (QA 21/12/2026): relógio do celular antes do cadastro recebido = data ou hora erradas no aparelho; o turno sairia com outra data. Só avisa, não bloqueia. */
 function relogioAtrasado(){const g=Date.parse(CFG.fonte&amp;&amp;CFG.fonte.geradoEm||'');if(!Number.isFinite(g)||Date.now()>=g-15*6e4)return'';
  return`<div class="warnbox" id="relogioAviso" role="alert"><b>Confira a data e a hora do celular.</b> O relógio marca ${esc(br(hojeISO()))} ${esc(min2hm(new Date().getHours()*60+new Date().getMinutes()))}, antes do cadastro recebido (${esc(br(diaDoInstante(CFG.fonte.geradoEm)))}). Acerte em Configurações › Data e hora (automática) antes de lançar.</div>`}
+/* AJUSTES (01/01/2027) · fuso da planta, pelo cadastro: mesmo aviso do menu do Linha (VAC_FUSO_DIF), para quem abre direto na Operação */
+function fusoDiferente(){const f=typeof window.VAC_FUSO_DIF==='function'?window.VAC_FUSO_DIF(CFG.fonte&amp;&amp;CFG.fonte.fuso):'';return f?`<div class="warnbox" id="fusoAviso" role="alert"><b>Fuso diferente do da planta.</b> ${esc(f)}</div>`:''}
 /* RECADO (27/12/2026) · abertura: as observações do turno anterior ("O que o próximo turno precisa saber") e quem escreveu. Só leitura, com o que já está neste
    celular: os turnos guardados ou recebidos de um colega e, dentro do Linha, os da equipe que o Linha já baixou do Drive (window.VAC_GESTAO.recados). Sem recado, sem cartão.
    Anterior = o turno do cadastro que terminou perto do começo do atual (ou de agora, fora de turno), mais o que começou depois dele e antes do atual: turno sobreposto (o
@@ -66995,7 +67136,7 @@ function vInicio(){if(opDia()!==opHoje())return vOutroDia(opDia());const a=turno
   ${cfInicio()}
   ${ult?`<div class="card"><h2>Último turno fechado</h2>${itemTurno(ult)}${enviadoDe(ult)?'':`<div class="envrow"><span class="small muted">Ainda não enviado à plataforma</span><button class="btn pri" id="envUlt" data-id="${esc(ult.id)}">Enviar</button></div>`}</div>`:''}
   <div class="tiles2">${window.VAC_LINHA?'<button class="tile larga" id="trocaMod"><i aria-hidden="true">⌂</i><div><b>Trocar de módulo</b><span>Voltar para Operação / Manutenção</span></div></button>':''}</div>
-  ${relogioAtrasado()}
+  ${relogioAtrasado()}${fusoDiferente()}
   ${GUARDA?'':'<div class="warnbox"><b>Este navegador não está guardando os dados.</b> Abra o arquivo pelo Chrome (Abrir com › Chrome); assim o turno não se perde.</div>'}
   <p class="small muted" style="text-align:center">Dados só neste celular · versão ${VERSAO}${CFG.fonte&amp;&amp;CFG.fonte.geradoEm?` · cadastro de ${esc(br(diaDoInstante(CFG.fonte.geradoEm)))}${CFG.fonte.cadRev!=null?' (rev '+esc(CFG.fonte.cadRev)+')':''}`:''}</p></main>`}
 function itemTurno(T){const r=resumo(T),t=turnoDoT(T)||{n:T.turno};return`<div class="itw"><button class="it" data-rel="${T.id}"><span class="dot" style="background:var(--${r.ader==null?'ln':r.ader>=1?'ok':'crit'})"></span>
@@ -75475,6 +75616,12 @@ window.VAC_DATA=(()=>{
    ['eq','tec','tecId','sit','tipo','sint','causa','acao','obs','osId'].every(k=>tx(a[k]))&amp;&amp;ls(a.fotos)&amp;&amp;(a.fotos||[]).every(f=>typeof f.id==='string'&amp;&amp;!!f.id)&amp;&amp;ls(a.pontos)&amp;&amp;ls(a.pecasT)};
  const LOGO=((document.querySelector('link[rel="icon"]')||{}).href||'').replace(/"/g,'');   /* 0.9 · a logo é o próprio favicon embutido */
  /* o cadastro recebido da plataforma (QR ou arquivo) fica em linha.meta; vale o mais novo entre ele e o embutido */
+ /* texto do aviso quando a hora do aparelho não é a da planta (diferença de agora, com o horário de verão de cada um); '' = igual, sem fuso no cadastro ou fuso inválido */
+ window.VAC_FUSO_DIF=(tz,em)=>{if(!tz||typeof tz!=='string')return'';const d=em||new Date();let p;
+  try{p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(d).map(x=>[x.type,x.value]))}catch(e){return''}
+  const dif=Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours(),d.getMinutes())-Date.UTC(+p.year,p.month-1,+p.day,+p.hour,+p.minute))/6e4);if(!dif)return'';
+  const z=n=>String(n).padStart(2,'0'),m=Math.abs(dif),h=Math.floor(m/60);
+  return'Neste celular são '+z(d.getHours())+':'+z(d.getMinutes())+'; na planta, '+p.hour+':'+p.minute+' ('+(h?h+' h':'')+(m%60?(h?' ':'')+(m%60)+' min':'')+' de diferença). Acerte em Configurações › Data e hora › Fuso horário antes de lançar.'};
  const metaAtual=()=>{let r={};try{r=JSON.parse(localStorage.getItem('linha.meta')||'{}')||{}}catch(e){}const e=M.meta||{};return(r.geradoEm||'')>(e.geradoEm||'')?r:e};
  /* cadastro n mais antigo que o a deste celular: revisão primeiro; sem revisão em n, a data. Vale para o cadastro e para a lista de pessoas (PERF) */
  const cadVelho=(n,a)=>{const v=x=>x!=null&amp;&amp;x!==''&amp;&amp;isFinite(x)?+x:null,x=v(n.cadRev),y=v(a.cadRev);return x!=null&amp;&amp;y!=null&amp;&amp;x<y||x==null&amp;&amp;!!n.geradoEm&amp;&amp;!!a.geradoEm&amp;&amp;String(n.geradoEm)<String(a.geradoEm)};
@@ -76415,19 +76562,12 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
  }
  // Retirar a credencial de cadastros antigos antes de retransmitir.
  const metaPublica=m=>{const {bk,drivePrivado,...publica}=m||{};return publica};
- /* 2.27.0 · Drive padrão da página publicada (window.VAC_LINHA_PADRAO, segredos do GitHub; decisão do responsável, 15/12/2026).
-    2.40.4 · auditoria A5 (19/12/2026): a página pública traz só o link e o token de LEITURA; o de gravação chega só pelo QR privado.
-    - token adotado da página antiga (origem 'pagina') sai do aparelho; link e leitura ficam (o backup desliga até o QR privado);
-    - celular sem Drive só passa a ler os Indicadores (linha.gestao.cfg com origem 'pagina'); não liga backup nem envio;
-    - celular configurado (link e token próprios) fica como está; no mesmo link, completa a leitura. Quem desligou (padraoRecusado) não muda. */
- function bkPadrao(){const local=bkLocal();if(bkAviso)return false;const c={...(local||{})};
-  if(c.origem==='pagina'&amp;&amp;String(c.token||'').trim()){if(!bkGravar({...c,token:''}))return false;c.token=''}
-  const P=window.VAC_LINHA_PADRAO,url=String(P&amp;&amp;P.url||'').trim(),lei=String(P&amp;&amp;P.leitura||'').trim();
-  if(!bkUrlOk(url)||!lei||c.padraoRecusado)return false;
-  const bu=String(c.url||'').trim();
-  if(bu&amp;&amp;String(c.token||'').trim())return!String(c.leitura||'').trim()&amp;&amp;bu===url?bkGravar({...c,leitura:lei}):false;
-  if(bu&amp;&amp;String(c.leitura||'').trim()||lerLS('linha.gestao.cfg',null))return false;
-  try{localStorage.setItem('linha.gestao.cfg',JSON.stringify({url,leitura:lei,origem:'pagina'}));return true}catch(e){return false}}
+ /* AJUSTES (01/01/2027) · o Drive só é lido com o QR privado (ou com link e token digitados): a página publicada não traz link nem token, e o que veio dela
+    (origem 'pagina', da 2.27.0 à 3.3.1) sai do aparelho ao abrir. Turnos, atendimentos e Indicadores já baixados ficam. Configuração própria não muda. */
+ function bkPadrao(){
+  try{const g=lerLS('linha.gestao.cfg',null);if(g&amp;&amp;g.origem==='pagina')localStorage.removeItem('linha.gestao.cfg')}catch(e){}
+  const c=bkLocal();if(bkAviso||!c||c.origem!=='pagina'||!(String(c.token||'').trim()||String(c.leitura||'').trim()))return false;
+  return bkGravar({...c,token:'',leitura:''})}
  function bkPreparar(){
   bkPadrao();
   const local=bkLocal(),m=lerLS('linha.meta',null),b=m?.bk;
@@ -77834,11 +77974,13 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
     if(!document.getElementById('bkm')||!document.getElementById('verT'))return;
     this.folha(r.ok?(r.nova?'Há versão nova: '+r.nova+'.':'Você já está na versão mais nova.'):r.msg)};
    return m}};
+ /* AJUSTES (01/01/2027) · CEL-05: o cadastro leva o fuso da planta; celular noutro fuso mostra e grava outra hora. Só avisa; nada é convertido nem bloqueado */
+ const fusoAviso=()=>{const f=window.VAC_FUSO_DIF(metaAtual().fuso);return f?'<div class="aviso" id="fusoAviso" role="alert"><b>Fuso diferente do da planta.</b> '+esc(f)+'</div>':''};
  function menu(){pararTx();PWA.agendar();const el=document.getElementById('vl'),ok=!!(M.op||M.man),lem=!!ls.get(K+'.lembrar'),meta=metaAtual(),sc=semCad(),pend=ok?dadosPend():0;
   el.innerHTML=`<header class="cab">${LOGO?`<img class="logo" src="${LOGO}" alt="Logo BD" width="60" height="60">`:''}<div><h1>${esc(meta.linha||'Linha no celular')}</h1><p class="sub${PERF.eu()?' pfn':''}">${esc(PERF.sub())}</p></div>${VER.pilula()}</header>
    ${bkAviso?'<div class="aviso" id="bkAviso" role="alert">'+esc(bkAvisoCurto(bkAviso))+'</div>':''}
    ${ok?'':'<div class="aviso">Este é o modelo do app. Gere o arquivo pela plataforma: Administração › Apps de celular › Gerar Linha.html.</div>'}
-   ${sc?'<div class="aviso" id="semcad">Sem cadastro da linha: receba em Dados e envio › Atualizar cadastro ou dia.</div>':''}
+   ${fusoAviso()}${sc?'<div class="aviso" id="semcad">Sem cadastro da linha: receba em Dados e envio › Atualizar cadastro ou dia.</div>':''}
    ${PERF.avisos()}
    <div class="mods2">${M.par&amp;&amp;PERF.ve('par')?'<button class="mod par" data-m="par"><i>'+PAR.IC+'</i><div><b>Paradas</b><span'+(PAR.aberta()||!PAR.marca()?' class="px c"':'')+'>'+esc(PAR.st())+'</span></div></button>':''}${M.op&amp;&amp;PERF.ve('op')?'<button class="mod op" data-m="op"'+(semCadDe('op')?' disabled style="opacity:.5"':'')+'><i>✎</i><div><b>Operação</b><span'+(stOp()?' class="px '+stCor(stOp())+'"':'')+'>'+esc(stOp()||'Meu turno, histórico, gel')+'</span></div></button>':''}
    ${M.man&amp;&amp;PERF.ve('man')?'<button class="mod man" data-m="man"'+(semCadDe('man')?' disabled style="opacity:.5"':'')+'><i>'+CHAVE+'</i><div><b>Manutenção</b><span'+(stMan()?' class="px '+stCor(stMan())+'"':'')+'>'+esc(stMan()||'Atendimento e rotina')+'</span></div></button>':''}
@@ -80821,70 +80963,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.4",
-      "sha256": "e28b9f5c4f12c1415b6f9d44e4a8f0cb7e7644246adeb026fd0f34b8eb1f6be0",
-      "bytes": 3252517
+      "sha256": "cb3d8298eafd9ed821ba5087f48a40664f275a9e8f667e921adc3e72e8f1291e",
+      "bytes": 3263036
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.31",
-      "sha256": "4218db38bf20ceb258eae6626e10b0988a92c1631781556fb12ff4e576fe5e16",
-      "bytes": 1418947
+      "sha256": "47400307f1d06d394cb0b855b738390c1c67206ee089de3cf42688b14c110e47",
+      "bytes": 1421124
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.11",
-      "sha256": "16b930a2ab14dc5addc1cdb7129c3e8f4277894de361477c602da1cb2752b005",
-      "bytes": 2041144
+      "sha256": "e23efe6b1beffa7c56be9be4cb8c3bd0b011afc774795fcdabf5d39a2468face",
+      "bytes": 2043321
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.9",
-      "sha256": "974261348172a7bd38878cddb7590751c6b833dc525076144a8fcdaa7cefadcd",
-      "bytes": 1214757
+      "sha256": "4feb798988457d129a5279ace41b7ac166e015bf488154fedcfaf729f725f0b6",
+      "bytes": 1225771
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.10",
-      "sha256": "d49c11761568ea244c13bca0988e712a5bc6a027d9850178eb82b501c11df16d",
-      "bytes": 1132785
+      "sha256": "3d7a4f6f844d4b3f9db44258024a2c5faa957cd53e2e84a961f13bff07ec1089",
+      "bytes": 1141850
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.18",
-      "sha256": "b56c57a347d4773f752ec336b6c1a7e04d879fce975eb33436725213560bb7f4",
-      "bytes": 1072374
+      "sha256": "f14e6f663ee1fe7e09dfa1ac391bf2c274e3f0dfe756a35ab5f2803132ff76cc",
+      "bytes": 1074551
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.12",
-      "sha256": "046838fea42f17b83ecc2c31cced3555f1dc48858a628f21baac0adb182334b9",
-      "bytes": 1959234
+      "sha256": "be47301b1c03b565480b204f2382e7643a87ccbaaf6485d6a03ee622d69d4c7f",
+      "bytes": 1966745
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "5463964806360e5cb2a6d2168b0d3913c43e7eb32a0979a60928573f715a4d39",
-      "bytes": 903141
+      "sha256": "3ddcc857583e48d02803283dc763d14ab4ea69671418fed9493013b7185bdd9c",
+      "bytes": 905305
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.22",
-      "sha256": "5d27660f9bcecfda8f5d3274b890fee796526a7b4c1fabe7aa6af6be2ab71da6",
-      "bytes": 2100253
+      "sha256": "6cd1cca79d0e53c505b6b22a75a5e2709539ba03125f48850e35cc7a620fe510",
+      "bytes": 2103180
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "47052e8044d96c340cd09a631cccd7916a3bdd7c517fafc8885433403e67a755",
+  "enginesSha256": "9884874d5c76d8093487e3b1a40ef24b8cb87f72a614a370f39a436df2186268",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
