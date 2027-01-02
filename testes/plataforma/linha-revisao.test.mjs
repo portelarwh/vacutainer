@@ -74,7 +74,7 @@ test('Reenvio atualiza somente a origem, distingue máquinas e recusa horas sem 
  const ps={id:1,snap:{code:'T1'},initialCatalogId:1,intervals:[{id:1,start:360,end:420}]};
  const day={lineId:'A',date:'2026-12-12',id:1,shifts:[ps],events:[{id:'local',minutes:2,intervalId:1}]};
  const d={productionDays:[day],shifts:[{code:'T1'}],catalogs:[{code:'C',id:1}],downtimeCodes:[{code:'R',id:1,allowsManualDuration:true}],machines:[{id:1,code:'M1'},{id:2,code:'M2'}]};
- const ctx={confirm:()=>false,fq:String,App:{sel:{lineId:'A'}},db:()=>d,Store:{mutate:fn=>fn(d,()=>{})},Model:{meta:()=>({})},by:()=>'',dayById:()=>day,assertEditable(){},assertHoras(){},touch(){},startEditing(){},conferirProducao(){},conferirScrapTurno(){},Engine:{byId:(a,id)=>a.find(x=>x.id===id)},U:{toMin:x=>Number(x.slice(0,2))*60,fmt:String,between:()=>true,sum:(a,f)=>a.reduce((n,v)=>n+f(v),0)},uid:()=>day.events.length+1,vacPessoa:{achar:()=>({nome:'Homônimo'})}};
+ const ctx={confirm:()=>false,fq:String,App:{sel:{lineId:'A'}},db:()=>d,Store:{S:{},mutate:fn=>fn(d,()=>{})},Model:{meta:()=>({})},by:()=>'',dayById:()=>day,assertEditable(){},assertHoras(){},touch(){},startEditing(){},conferirProducao(){},conferirScrapTurno(){},Engine:{byId:(a,id)=>a.find(x=>x.id===id)},U:{toMin:x=>Number(x.slice(0,2))*60,fmt:String,between:()=>true,sum:(a,f)=>a.reduce((n,v)=>n+f(v),0)},uid:()=>day.events.length+1,vacPessoa:{achar:()=>({nome:'Homônimo'})}};
  ctx.vacCelCaixa=rodar(trecho(app.text('comum/interface'),'const vacCelCaixa =','/* 1.8.48 · CAD-CONS')+'vacCelCaixa',{localStorage:memoria()});
  ctx.toMin=ctx.U.toMin;ctx.vacPessoa={achar:id=>id==='02'?{codigo:'02',nome:'Cadastrado'}:null};
  const imp=rodar(trecho(prod,'function impactSnap(code)','function saveEvent(')+trecho(prod,'function importarTurno(','function setGoods(')+'const Actions={importarTurno};'+trecho(prod,'const CelImp = {','/* 3.2.40 · IMP-CEL')+'};CelImp',ctx);
@@ -188,7 +188,7 @@ test('Arquivo da caixa exige cópia idêntica e preserva pendências, edições 
  const C=rodar(trecho(app.text('comum/interface'),'const vacCelCaixa =','/* 1.8.48 · CAD-CONS')+'vacCelCaixa',{localStorage:memoria(),vacCelArq:{apagar:async()=>{}}});
  const I=new Map([{...item,k:'a'},{...item,k:'b'},{...item,k:'c',st:'pendente'},{...item,k:'d',em:'2099-01-01'}].map((i,o)=>[i.k,{k:i.k,o,i}])),A=new Map([['v',{k:'v',visto:false,recebidoEm:'2020-01-01'}]]);
  C.mem=()=>({itens:I,avisos:A,meta:{}});C.pronto=async()=>true;C.mexe=f=>{const r=f(C.vista(I,A,{}));return{r,gravou:Promise.resolve(r)}};
- Object.assign(ctx,{App:{render(){}},ImpCel:{},C,esc:String});
+ Object.assign(ctx,{App:{render(){}},ImpCel:{},ImpLote:{pinta(){},parou(){}},C,esc:String});
  rodar(trecho(app.text('motor/portal'),"$('#icLimpar').onclick","$('#icVolta').onclick"),ctx);
  await ctx.$('#icLimpar').onclick();
  await ctx.abrir('#icConfere',new Blob(['outra']));assert.equal(C.ler().itens.length,4);

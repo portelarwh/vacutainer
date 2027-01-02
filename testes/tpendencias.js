@@ -117,8 +117,9 @@ const BASE = (k, rev, n) => { const b = { schema: PG[k].schema, schemaVersion: 2
     const r = await ev(Bp, async ([fz]) => { let erro = ''; try { await eval('(' + fz + ')')(); } catch (e) { erro = e.name; } return { erro, pend: typeof Store !== 'undefined' && Store.B ? !!Store.pending : !!ST.pending }; }, [faz.toString()]);
     const a = await ev(A, fz => eval('(' + fz + ')')(), pend.toString());
     ok(r.erro === 'VacAbaBloqueada' && !r.pend && a, `${arq}: 2ª aba não altera enquanto a 1ª tem alteração pendente (recusa "${r.erro}"); a da 1ª continua pendente`);
-    await A.close(); await dorme(300); const r2 = await ev(Bp, async ([fz]) => { let erro = ''; try { await eval('(' + fz + ')')(); } catch (e) { erro = e.name; } return erro; }, [faz.toString()]);
-    ok(r2 === '', `${arq}: fechada a 1ª aba, a 2ª volta a poder alterar`); await ctx.close();
+    /* libera na hora em que a 1ª avisa a saída (até 0,2 s com a CPU 15x mais lenta); se o aviso se perde, quando o sinal dela vence (15 s, conferido a cada 5 s) */
+    await A.close(); let r2; for (const fim = Date.now() + 30000; ;) { r2 = await ev(Bp, async ([fz]) => { let erro = ''; try { await eval('(' + fz + ')')(); } catch (e) { erro = e.name; } return erro; }, [faz.toString()]); if (r2 !== 'VacAbaBloqueada' || Date.now() > fim) break; await dorme(100); }
+    ok(r2 === '', `${arq}: fechada a 1ª aba, a 2ª volta a poder alterar${r2 ? ' (' + r2 + ')' : ''}`); await ctx.close();
   }
 
   // ---------- AT-02 · base conhecida some: zero gravações, aviso e "Recriar a base" com a cópia deste navegador
