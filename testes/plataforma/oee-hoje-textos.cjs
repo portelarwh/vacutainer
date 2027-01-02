@@ -14,7 +14,7 @@ require('./oee-hoje-aux.cjs')('oee', 'Módulo Produção', async (f, p, { conf, 
   const a = await le('em lançamento'), z = await le('fechado');
   conf('relatório do dia', a.dia, ['80,00%', true, true]); conf('relatório da semana', a.semana, ['75,29%', true, true]); conf('relatório do mês', a.mes, ['75,29%', true, true]); conf('passagem de turno', a.turno, ['80,00%', true, true]); conf('tabela do relatório', a.tabela, ['75,29%', true, true]);
   conf('e-mail e texto do dia', a.emailDia, [true, true]); conf('e-mail e texto do turno', a.emailTurno, [true, true]);
-  conf('Excel e CSV: na situação, sem mudar colunas', a.excel, [28, true, 23, true, 'fechado', 'em lançamento · ' + DATA, 0.8, ['em lançamento · ' + T1, 'em lançamento']]);
+  conf('Excel e CSV: na situação, sem mudar colunas', a.excel, [28, true, 24, true, 'fechado', 'em lançamento · ' + DATA, 0.8, ['em lançamento · ' + T1, 'em lançamento']]);   /* Turnos: 23 colunas e, no fim, turno_codigo (entrega 24) */
   conf('na tela, o selo continua sem a data', a.tela, false);
   conf('dia fechado: nada muda', [z.dia, z.semana, z.turno, z.emailDia, z.emailTurno, z.excel[5]], [['5,00%', false, false], ['40,00%', false, false], ['10,00%', false, false], [false, false], [false, false], 'fechado']);
   /* ---------- Excel do relatório: número continua número, que soma; o selo e "N contam no OEE" vão na última coluna. Ontem 60 min; hoje 120 min depois do corte (07:00) ---------- */

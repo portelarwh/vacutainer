@@ -37,6 +37,8 @@ const CAMPOS = {
   portal: [['ficha de equipamento novo', () => { App.tab = 'cad'; Cad.ui.sec = 'equipamentos'; App.render(); Ficha.abrir('equipamentos', null, { novo: true }); }, '#fBox [data-p="nome"]:enabled']],
 };
 const abre = async (E, c) => { await E.f.evaluate(c[1]); await E.f.locator(c[2]).first().waitFor({ timeout: 8000 }); const [m, a] = await E.f.evaluate(() => [PAGE.id, vacPagina.aba()]); E.rota = '#/' + m + '?tab=' + a; await E.p.waitForFunction(r => location.hash.startsWith(r), E.rota, { timeout: 4000 }).catch(() => { }); };   /* na aba padrão o endereço pode ficar sem ela */
+/* PREFS-PAGINAS: logo depois da troca a página recarrega com o layout de quem entrou. Na que já recebeu a ordem de recarregar, ou ainda está carregando, ninguém abre ficha: espera a nova. Se a ficha abriu antes da ordem, ela tem de ficar: aí a falha vale */
+const abreViva = async (E, m, c) => { await E.p.evaluate(() => { window.__abriu = false; }); for (let i = 0; i < 40; i++) { await vai(E, m); const ok = await E.f.evaluate(f => { if (typeof App === 'undefined' || window.__vacRecarrega) return false; top.__abriu = true; (0, eval)('(' + f + ')')(); return true; }, String(c[1])).catch(async e => { if (/context|navigat|detached/i.test(e.message) && !await E.p.evaluate(() => window.__abriu)) return false; throw e; }); if (ok) return void await E.f.locator(c[2]).first().waitFor({ timeout: 8000 }); await E.p.waitForTimeout(250); } throw new Error('a página não parou de recarregar'); };
 const forca = p => p.evaluate(() => { localStorage.setItem('vac.login.forcar', '1'); localStorage.setItem('vac.app.' + vacAppHost.scope + '.vac.login.forcar', '1'); });
 
 (async () => {
@@ -194,7 +196,7 @@ const forca = p => p.evaluate(() => { localStorage.setItem('vac.login.forcar', '
       await A.f.evaluate(() => { document.activeElement?.blur(); vacPrefs.restaurar(); }); await religa(await quadro0(A.p, m)); assert.equal(await A.p.evaluate(() => window.__rel), 1, 'o relato atrasado não foi chamado'); });
     A.rota = ''; await vai(A, 'portal');
     await caso('computador lento: o texto digitado logo depois de outra pessoa entrar não some na recarga do layout', async () => {
-      await troca(A.p, ANA); await vai(A, 'portal'); await abre(A, c); await digita(A, c[2], 'TEXTO-LENTO'); await A.p.waitForTimeout(8000); assert.equal(await A.f.locator(c[2]).first().inputValue(), 'TEXTO-LENTO'); });
+      await troca(A.p, ANA); await abreViva(A, 'portal', c); await digita(A, c[2], 'TEXTO-LENTO'); await A.p.waitForTimeout(8000); assert.equal(await A.f.locator(c[2]).first().inputValue(), 'TEXTO-LENTO'); });
     await caso('computador lento: o quadro que vai sair ainda relata que está pronto: o clique no avatar abre a conta no quadro novo, uma vez', async () => {
       const f0 = await conta(A.p); await f0.locator('#vlTroca').click(); if (await pergunta(f0)) await f0.locator('#vlDescarta').click();
       await A.p.evaluate(() => { const quadro = () => [...document.querySelectorAll('iframe')].find(f => f.title === 'Módulo Administração'); window.__tardio = 0;

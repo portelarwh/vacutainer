@@ -762,7 +762,7 @@ O checklist preenchido no celular pelo turno (`linha-checklist`) entra em Linha 
 - **Chave:** Administração › Apps de celular › Checklist: pedir ação ou OS no NOK (`parametros.celular.pedidos`). Desligada de fábrica. Desligada, o pacote, o documento e a tela são os de sempre.
 - **Caminho:** a chave vai ao celular dentro de `avisos`; o checklist montado depois disso leva `pedir:true`. Na tela do NOK, a pessoa escolhe Não, Ação ou OS. A resposta guarda `pede` e o documento traz `pedidos`, um por pergunta e tipo.
 - **Sai sozinho:** NOK corrigido, ou resolvido como OK ou N/A, tira o pedido. NOK que chega depois da conclusão ainda pede.
-- O celular não abre nada. A ação e a OS nascem na execução importada, pelos botões de sempre e com a mesma origem (`cil|<execução>|<pergunta>`). Com OS aberta dessa origem, Equipamentos mostra a que existe e não cria outra, também com duas estações. OS concluída ou cancelada libera outra.
+- O celular não abre nada. A ação e a OS nascem na execução importada, pelos botões de sempre e com a mesma origem (`cil|<execução>|<pergunta>`). Com OS dessa origem, aberta ou concluída, Equipamentos mostra a que existe e não cria outra, também com duas estações. Só a OS cancelada libera outra.
 - **Receptor anterior ao 9:** descarta a escolha, e o app avisa quem enviou.
 
 ### DESAFIO-AVISO · desafio reprovado avisa
@@ -1364,6 +1364,7 @@ Pedido do responsável: num atendimento de 2 h com 30 min de conserto, a outra 1
     - Linha 360°: aprovar proposta de cadastro (as fotos já copiadas ficam e são reconhecidas ao aprovar de novo), arquivar e limpar (as fotos ficam no navegador) e abrir execução de um arquivo.
     - Waste: restaurar base e importar (KKBC_ORD). Gestão de Gel: restaurar e limpar. Produção: restaurar, importar base, reaplicar o que ficou guardado (continua guardado) e registrar a exportação do relatório (o arquivo sai, o registro não).
     - Layout da pessoa, em todas as telas: se outra entra enquanto a pasta responde, o layout de quem saiu não vai para o arquivo de quem entrou (sem aviso, é automático). Em Restaurar meu layout a tela avisa, e o layout só muda neste navegador depois de gravado na pasta. Duas abas gravando ao mesmo tempo: o arquivo no meio da troca é lido de novo, nunca tratado como ausente, e o layout das outras páginas fica. Teste: `prefs-dono`.
+    - Layout, página por página (PREFS-PAGINAS, 4.0.34): a marca de quem é o layout é uma só para todas as páginas. Cada página confere de quem é o layout que ela carregou. Se é de quem saiu, ela não grava, pega o de quem entrou no arquivo e recarrega quando não há janela aberta nem texto sem salvar, depois de o navegador guardar o layout. A Produção (cards, abas e painel) era a afetada: o layout de quem saiu ia para o arquivo de quem entrou. Vale também para quem sai e volta; sem ninguém na sessão nada é lido nem gravado. Limite: o que já foi gravado errado não dá para reconhecer, e fica no arquivo até a pessoa arrumar os cards ou usar Restaurar meu layout. Teste: `prefs-paginas`.
   - Conclusão que ficou na fila (sem acesso à pasta) não passa por cima de OS já concluída ou cancelada: uma janela avisa e mostra o que foi digitado. A recusa não deixa linha na auditoria.
   - Uma janela de Concluir por vez, também pelo teclado.
 - **Testes:** `man-conserto` (celular), `man-tempos` (plataforma e Indicadores), `man-concluir` e `man-concluir-estacoes` (conclusão no computador, com uma e duas estações).
@@ -2584,3 +2585,18 @@ Fase 1 do pedido "Checklist e formulários" (substituir o checklist em papel): o
 - **Drive.** Oficial `Gestao/modelos.json` (token de leitura); proposta `Checklist/proposta-r<base>-<ID do ADM>-<n>.json` (token de gravação, só o ADM). A plataforma não grava no Drive.
 - **Assinatura (REP-09, 21/12/2026).** Com a Chave dos modelos (Administração › Parâmetros, `parametros.chaveModelos`; Gerar chave; depois de salva não volta para a tela; auditoria "(oculto)"), `ModelosEnv.assinado()` acrescenta `assinatura` (HMAC-SHA256 hex sobre o JSON canônico do pacote sem esse campo, `MOD_ASSINA`). O celular guarda e repassa, sem a chave; o receptor v6 com `MODELOS_CHAVE` recusa `Gestao/modelos.json` sem assinatura válida ou de rev menor que a do publicado (só se este também conferir). Sem chave, o pacote sai sem assinatura e o diálogo avisa. Passo a passo: [CELULAR/LEIAME.md › Modelos assinados pela plataforma](../CELULAR/LEIAME.md).
 - **Testes:** `modelos-catalogo`, `modelos-form`, `modelos-pacote`, `modelos-aprovar`, `modelos-caixa`, `modelos-drive`, `modelos-consulta`, `modelos-rascunho`, `modelos-editor`, `modelos-envio`, `modelos-ponta-a-ponta`, `modelos-assinatura`.
+
+## AJUSTES · pacote de ajustes pequenos (01/01/2027; plataforma 4.0.34, Linha 3.8.0)
+
+- **Reunião diária:** "Fotografar números" guarda que o dia era parcial e o motivo (`foto.parcial`, aditivo, só quando havia).
+- **Produção › Rever lançamento:** quem pode lançar e fechar (Líder) edita e exclui as paradas já lançadas. A auditoria guarda antes, depois, quem, quando e a origem "Rever lançamento". Turno fechado recusa.
+- **Produção, permissão:** cada ação de lançamento confere o perfil (`PERM` em `Actions`). A fila já aceita reaplica sem nova conferência. Quem perde toda permissão de gravar não grava na pasta: a fila fica guardada no navegador, com aviso, até a permissão voltar. Retrabalho, lotes, ordens e decisões do servidor só anunciam o que a base confirmou (`runBase`).
+- **Excel da Produção:** `turno_codigo`, `turnos_codigo`, `equipamento_codigo` e `maquina_codigo` no fim das tabelas.
+- **Limpeza concluída:** sugere a OS de cada NOK e a parada 203. O link abre o formulário preenchido e nada grava sem a pessoa confirmar. A origem (`cil|…`) impede a segunda OS ou parada, também na gravação da outra estação; OS concluída também vale, só a cancelada libera outra. Duas estações no mesmo item: fica a da base, e a segunda só **acrescenta** a ela. Campo vazio recebe; campo preenchido nunca é trocado, e o que difere fica anotado com quem, quando e valor.
+  - **OS** (`osUnida`, `osDe`): os apontamentos da segunda entram uma vez, pelo ID. A situação só avança (aberta, programada, em execução, concluída); cancelar a segunda encerra só ela. Mudança feita depois de juntada pede confirmação, com a situação atual da que ficou.
+  - **Parada** (`juntas`): os minutos da segunda não somam, e a parte técnica dela fica em `juntas[].tecnico`. O código validado dela não entra na primeira, para não mudar classe nem MTTR; espera e reparo só entram se couberem na duração. Excluir a primeira faz valer a segunda.
+- **Link de formulário sem sessão:** pede para entrar e abre depois do login (`vacLinkEspera`, 15 min).
+- **Plano do dia da limpeza:** a equipe do turno vem do cadastro, por ID, para marcar.
+- **Tablet:** com toque (`pointer:coarse`), botões, campos e abas têm 44 px. Com mouse nada muda.
+- **Celular:** fuso da planta e Drive só com convite ou QR privado: ver CELULAR/LEIAME.md.
+- Testes: `ajustes-pequenos`, `ajustes-estacoes`, `ajustes-juncao` (tabela de combinações), `app-cel-padrao`, `consultoria-qa-r3-cel` (CEL-05).
