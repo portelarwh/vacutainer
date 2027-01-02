@@ -3987,9 +3987,11 @@ const vacTravas = (() => {
 const vacPrefs = (() => {
   const DIR = 'Preferencias', SOLTAS = ['vac.ficha.modo', 'vac.theme', 'vac.waste.pareto', 'vac.waste.paretov', 'vac.waste.kpis', 'vac.paradas.p80'];
   const CHAVE = k => typeof k === 'string' &amp;&amp; (/^vac\.(grade|grupos)\./.test(k) || SOLTAS.includes(k));
-  const fontes = {}; let tmr = 0, quieto = 0, ultimo = null;
+  const fontes = {}; let tmr = 0, quieto = 0, ultimo = null, recarga = 0; const esperas = [];
   const L = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { quieto++; try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } finally { quieto--; } } };
   const uid = () => L.get('vac.userId') || '';
+  /* PREFS-PAGINAS (02/01/2027, contrato 8): de quem é o layout que ESTA página carregou. A marca 'vac.prefs.dono' é uma só para todas as páginas da casca, e a primeira que sincroniza a troca: as outras ainda mostram o de quem saiu */
+  let carregou = L.get('vac.prefs.dono') || uid();   /* vazio: a página abriu antes de alguém entrar; vale a primeira pessoa */
   const ativo = () => !!uid() &amp;&amp; !(typeof vacDemo !== 'undefined' &amp;&amp; vacDemo.ativo) &amp;&amp; !(typeof navigator !== 'undefined' &amp;&amp; navigator.webdriver &amp;&amp; L.get('vac.prefs.forcar') !== '1');
   const pasta = () => { let d = null; try { d = typeof vacPastaAtual === 'function' ? vacPastaAtual() : null; } catch (e) { } return d &amp;&amp; d.__vacRaiz ? d.raiz : d; };
   const arq = id => String(id).replace(/[^A-Za-z0-9._-]/g, '_') + '.json';
@@ -4008,7 +4010,7 @@ const vacPrefs = (() => {
   /* valores atuais deste computador: chaves soltas do localStorage + o que cada página registrou ('pagina:<id>') */
   function atuais() { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (CHAVE(k)) o[k] = localStorage.getItem(k); } } catch (e) { }
     for (const [p, f] of Object.entries(fontes)) { try { const v = f.ler(); o['pagina:' + p] = v == null ? null : JSON.stringify(v); } catch (e) { } } return o; }
-  function aplicarLocal(k, v) { if (k.startsWith('pagina:')) { const f = fontes[k.slice(7)]; if (f) { try { f.aplicar(v == null ? null : JSON.parse(v)); } catch (e) { console.warn('vacPrefs', k, e); } } } else L.set(k, v); }
+  function aplicarLocal(k, v) { if (k.startsWith('pagina:')) { const f = fontes[k.slice(7)]; if (f) { try { esperas.push(f.aplicar(v == null ? null : JSON.parse(v))); } catch (e) { console.warn('vacPrefs', k, e); } } } else L.set(k, v); }
   const perfilLay = () => { try { const p = typeof vacPerfil === 'function' ? vacPerfil() : null; return (p &amp;&amp; p.layout &amp;&amp; p.layout.chaves) || {}; } catch (e) { return {}; } };
   /* marca as mudanças locais desde a última vez (hora de cada chave) */
   /* chave que esta página sabe ler: as soltas do localStorage e 'pagina:<id>' só quando a página <id> registrou (revisão Codex P1 da PR #72:
@@ -4023,13 +4025,24 @@ const vacPrefs = (() => {
   /* valor que vale para uma chave do arquivo: "herda" (Restaurar meu layout) = padrão do perfil, ou o de fábrica (null) */
   const valorDe = (x, P) => x &amp;&amp; x.herda ? (P[x.k] ?? null) : (x ? x.v ?? null : null);
   /* troca de pessoa no mesmo navegador (revisão Codex P2): o layout que está no navegador é de quem saiu; não vira mudança de quem entrou */
-  function trocouPessoa(F) { let dono = L.get('vac.prefs.dono'); if (dono === uid()) return false; if (!dono) { L.set('vac.prefs.dono', uid()); return false; }   /* 1º uso neste navegador: o layout dele fica */
-    const P = perfilLay(), ch = (F &amp;&amp; F.chaves) || {}, a = atuais();
-    for (const k of Object.keys(a)) { if (k === 'vac.theme' || !conhece(k)) continue; const x = ch[k]; const v = x ? valorDe(Object.assign({ k }, x), P) : (P[k] ?? null); if ((a[k] ?? null) !== v) aplicarLocal(k, v); }
-    metaSet({}); L.set('vac.prefs.dono', uid()); return !!dono; }
+  const guardado = async () => { while (esperas.length) await Promise.all(esperas.splice(0)); };   /* a página guarda o dela fora do localStorage (Produção, IndexedDB): recarregar antes disso a abria com o layout de quem saiu */
+  /* true: esta página mostra o layout de outra pessoa; false: não; null: não deu para guardar o de quem entrou (nada é marcado nem gravado, e a próxima sincronização tenta de novo) */
+  async function trocouPessoa(F, eu) { const dono = L.get('vac.prefs.dono'), P = perfilLay(), ch = (F &amp;&amp; F.chaves) || {}, a = atuais(); let n = 0; if (!carregou) carregou = dono || eu;
+    const doArquivo = k => { const x = ch[k], v = x ? valorDe(Object.assign({ k }, x), P) : (P[k] ?? null); if ((a[k] ?? null) !== v) { aplicarLocal(k, v); n++; } };
+    const guardou = async () => { try { await guardado(); return uid() === eu; } catch (e) { console.warn('vacPrefs: navegador', e); return false; } };
+    if (!dono) { L.set('vac.prefs.dono', eu); return false; }   /* 1º uso neste navegador: o layout dele fica */
+    /* '-' enquanto troca: não é de ninguém. Se parar no meio, quem vier depois começa do próprio arquivo */
+    if (dono !== eu) { L.set('vac.prefs.outra', '1'); L.set('vac.prefs.dono', '-'); for (const k of Object.keys(a)) if (k !== 'vac.theme' &amp;&amp; conhece(k)) doArquivo(k); if (!await guardou()) return null; metaSet({}); L.set('vac.prefs.dono', eu); return true; }
+    /* outra página já fez a troca. A chave própria desta ('pagina:<id>') que o retrato de quem entrou não tem é de quem saiu: vem do arquivo, sem virar mudança (num navegador de uma pessoa só, o que está aqui fica).
+       Página aberta ainda com o layout de quem saiu: o que mudou e ninguém anotou pode ser dele, então também volta ao arquivo. O que outra página já anotou como de quem entrou continua */
+    const sn = meta().__snap, velha = carregou !== eu, C = []; if (!sn) return velha;
+    for (const k of Object.keys(a)) { if (!conhece(k)) continue; const nova = k.startsWith('pagina:') &amp;&amp; !(k in sn); if (!nova &amp;&amp; !(velha &amp;&amp; k !== 'vac.theme' &amp;&amp; (a[k] ?? null) !== (sn[k] ?? null))) continue;
+      if (!nova || ch[k] || L.get('vac.prefs.outra') === '1') doArquivo(k); C.push([k, nova]); }
+    if (C.length) { if (!await guardou()) return null; const m = meta(), at = atuais(); if (m.__snap) { for (const [k, nova] of C) { m.__snap[k] = at[k] ?? null; if (nova) delete m[k]; } metaSet(m); } }
+    return velha || n > 0; }
   /* a recarga que aplica o layout de quem entrou espera fechar a janela aberta (login ou ficha), o campo em uso e o texto não salvo, e a gravação em curso (num computador lento ela derrubava a janela ou o texto) */
-  const emUso = () => { try { const a = document.activeElement, v = window.vacPagina; return vacLogin.aberto || !!(window.frameElement &amp;&amp; frameElement.dataset.modal === '1') || !!(a &amp;&amp; a.matches('input,textarea,select,[contenteditable]')) || !!v &amp;&amp; (v.escrita() === 'gravando' || v.temDigitado()); } catch (e) { return false; } };
-  function recarrega() { if (emUso()) return void setTimeout(recarrega, 1000);
+  const emUso = () => { try { const a = document.activeElement, v = window.vacPagina; return vacLogin.aberto || !!(window.frameElement &amp;&amp; frameElement.dataset.modal === '1') || [...document.querySelectorAll('.overlay,.modal.on')].some(e => e.getClientRects().length > 0) /* a casca marca a janela aberta um pouco depois */ || !!(a &amp;&amp; a.matches('input,textarea,select,[contenteditable]')) || !!v &amp;&amp; (v.escrita() === 'gravando' || v.temDigitado()); } catch (e) { return false; } };
+  function recarrega() { clearTimeout(recarga); if (emUso()) { recarga = setTimeout(recarrega, 1000); return; }   /* uma espera só, mesmo pedida duas vezes */
     recarregaAgora(); }
   /* a casca espera a página voltar: clique no avatar durante a recarga não se perde, e a pasta é ligada de novo */
   function recarregaAgora() {
@@ -4041,7 +4054,7 @@ const vacPrefs = (() => {
     const de = uid(); let F = null;
     try { F = await ler(de); } catch (e) { console.warn('vacPrefs: leitura', e); return { feito: false, erro: String(e.message || e) }; }
     if (uid() !== de) return sincronizar(op);   /* PREFS-DONO: o que foi lido é de quem saiu; começa de novo com o arquivo de quem entrou (sem ninguém, não faz nada) */
-    const trocou = trocouPessoa(F);
+    const trocou = await trocouPessoa(F, de); if (uid() !== de) return sincronizar(op); if (trocou === null) return { feito: false, erro: 'o navegador não guardou o layout' };
     marcar(); const m = meta(), a = atuais(), P = perfilLay();
     const ch = Object.assign({}, (F &amp;&amp; F.chaves) || {}); let aplicou = trocou ? 1 : 0, novas = 0;
     for (const [k, x] of Object.entries(ch)) { if (!x || !conhece(k)) continue; const em = m[k] || ''; if (x.em > em) { const v = valorDe(Object.assign({ k }, x), P); if ((a[k] ?? null) !== v) { aplicarLocal(k, v); aplicou++; } m[k] = x.em; } }
@@ -4049,9 +4062,13 @@ const vacPrefs = (() => {
     // padrão do perfil para o que a pessoa nunca mudou ou mandou restaurar (não vai para o arquivo dela)
     for (const [k, v] of Object.entries(P)) { if (!conhece(k)) continue; const x = ch[k], livre = (!x &amp;&amp; !m[k]) || (x &amp;&amp; x.herda &amp;&amp; (m[k] || '') <= x.em); const at = k.startsWith('pagina:') ? (atuais()[k] ?? null) : L.get(k); if (livre &amp;&amp; at !== (v ?? null)) { aplicarLocal(k, v); aplicou++; } }
     m.__snap = retrato(m.__snap, atuais()); metaSet(m);
+    /* na dúvida, não grava: a página ainda mostra o layout de quem saiu. Depois da recarga, o que já estava anotado de quem entrou vai para o arquivo */
+    const daOutra = !!carregou &amp;&amp; carregou !== de; if (daOutra) novas = 0;
     if (novas) { try { await gravar({ schema: 'vac-preferencias', schemaVersion: 1, usuario: de, atualizadoEm: new Date().toISOString(), por: (typeof PAGE !== 'undefined' &amp;&amp; PAGE.id) || '', chaves: ch }); } catch (e) { console.warn('vacPrefs: gravação', e); return { feito: false, erro: String(e.message || e), aplicou }; } }
     ultimo = { em: new Date().toISOString(), aplicou, gravou: novas };
-    if (aplicou &amp;&amp; !op.semRecarregar) { const f = 'vac.prefs.recarregou.' + de; let ja = null; try { ja = sessionStorage.getItem(f); } catch (e) { } if (!ja) { try { sessionStorage.setItem(f, '1'); } catch (e) { } recarrega(); } }
+    /* troca de pessoa: recarrega sempre, também quem volta. Não repete sozinha: recarregada, a página já abre com o dono certo (se a marca não pôde ser guardada, vale a regra de uma vez) */
+    if (daOutra &amp;&amp; uid() === de &amp;&amp; L.get('vac.prefs.dono') === de) { if (op.semRecarregar) { clearTimeout(recarga); recarga = setTimeout(recarrega, 1000); } else recarrega(); }   /* quem pediu sem recarregar termina o que fazia */
+    else if (aplicou &amp;&amp; !op.semRecarregar &amp;&amp; await guardado().then(() => uid() === de, () => false)) { const f = 'vac.prefs.recarregou.' + de + '.' + ((typeof PAGE !== 'undefined' &amp;&amp; PAGE.id) || ''); let ja = null; try { ja = sessionStorage.getItem(f); } catch (e) { } if (!ja) { try { sessionStorage.setItem(f, '1'); } catch (e) { } recarrega(); } }
     return { feito: true, aplicou, gravou: novas };
   }
   const mudou = () => { if (quieto || !ativo()) return; clearTimeout(tmr); tmr = setTimeout(() => sincronizar({ semRecarregar: true }), 2500); };
@@ -4067,7 +4084,7 @@ const vacPrefs = (() => {
     if (pasta()) { try { await gravar({ schema: 'vac-preferencias', schemaVersion: 1, usuario: de, atualizadoEm: t, por: (typeof PAGE !== 'undefined' &amp;&amp; PAGE.id) || '', chaves: ch }); gravou = true; } catch (e) { console.warn('vacPrefs: restaurar', e); } if (saiu()) return; }
     const m = meta(); for (const k of ks) { m[k] = t; if (conhece(k)) aplicarLocal(k, P[k] ?? null); }
     m.__snap = retrato(m.__snap, atuais()); metaSet(m); L.set('vac.prefs.dono', de);
-    recarregaAgora(); }
+    try { await guardado(); } catch (e) { console.warn('vacPrefs: navegador', e); } if (uid() === de) recarregaAgora(); }
   if (typeof Storage !== 'undefined') { const S = Storage.prototype, si = S.setItem, ri = S.removeItem;
     S.setItem = function (k, v) { const r = si.apply(this, arguments); if (this === window.localStorage &amp;&amp; CHAVE(k)) mudou(); return r; };
     S.removeItem = function (k) { const r = ri.apply(this, arguments); if (this === window.localStorage &amp;&amp; CHAVE(k)) mudou(); return r; }; }
@@ -7811,7 +7828,8 @@ const NOVIDADES=[
   ['novo','Linha: aviso quando a hora do celular não é a da planta. Só avisa, não bloqueia.'],
   ['melhoria','Linha: o celular que ainda lia os Indicadores pela página antiga passa a precisar do convite ou do QR privado.'],
   ['melhoria','Link de formulário sem sessão pede para entrar e abre depois do login.'],
-  ['melhoria','Tablet: botões, campos e abas maiores para o toque. Com mouse nada muda.']]},
+  ['melhoria','Tablet: botões, campos e abas maiores para o toque. Com mouse nada muda.'],
+  ['correção','Troca de pessoa: o layout da Produção de quem saiu não vai mais para o arquivo de quem entrou.']]},
  {v:'4.0.33',d:'2027-01-02',itens:[
   ['novo','Linha: entrada por convite no WhatsApp. A pessoa digita o código, cria uma senha de 4 números e o cadastro chega sozinho. Precisa do receptor 9.'],
   ['novo','Linha: em Dados e envio › Acesso da equipe, o ADM convida, vê quem ativou e cancela um celular.'],
@@ -19728,7 +19746,7 @@ const savePrefs = U.debounce(() => { IDB.set('prefs', U.clone(App.prefs)).catch(
 const PREFS_PESSOA = ['tabs', 'kcOff', 'cabFold', 'vgFold', 'lcFold', 'lcTurno', 'lcGraf', 'grpSub', 'hhFold', 'vgGrupo', 'moreKpi', 'panel', 'panelLayout', 'showMetaCols', 'pnOeeReal', 'rpImg', 'rpSQ', 'mailLay'];
 { const reg = () => { if (typeof vacPrefs !== 'undefined') vacPrefs.registrar('oee', {   /* o kit vem num <script> depois deste: registra quando a página termina de carregar */
   ler: () => { const o = {}; for (const k of PREFS_PESSOA) if (App.prefs[k] !== undefined) o[k] = App.prefs[k]; return o; },
-  aplicar: o => { for (const k of PREFS_PESSOA) { if (o &amp;&amp; o[k] !== undefined) App.prefs[k] = U.clone(o[k]); else delete App.prefs[k]; } IDB.set('prefs', U.clone(App.prefs)).catch(() => { }); }
+  aplicar: o => { for (const k of PREFS_PESSOA) { if (o &amp;&amp; o[k] !== undefined) App.prefs[k] = U.clone(o[k]); else delete App.prefs[k]; } return IDB.set('prefs', U.clone(App.prefs)); }   /* PREFS-PAGINAS: quem chama espera guardar antes de recarregar */
 }); }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', reg); else reg(); }
 function cycleTheme() { const o = ['auto', 'light', 'dark']; App.prefs.theme = o[(o.indexOf(App.prefs.theme) + 1) % 3]; try { localStorage.setItem('vac.theme', App.prefs.theme); } catch (e) { } applyTheme(); savePrefs(); toast('Tema: ' + ({ auto: 'automático', light: 'claro', dark: 'escuro' })[App.prefs.theme]); }
 function applyTheme() { try { const v = localStorage.getItem('vac.theme'); if (['auto', 'light', 'dark'].includes(v)) App.prefs.theme = v; } catch (e) { } const t = App.prefs.theme; const root = document.documentElement; if (t === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', t); }
@@ -81296,70 +81314,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.7",
-      "sha256": "a08b2a850a6a8e7d9480e959b2f398e4e05bf0d554d4219d63368b6c07c2390b",
-      "bytes": 3263243
+      "sha256": "ab99d50ddfe78aa862b9738335efc7321abc6b002c438d41adafaaac048dc863",
+      "bytes": 3266862
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.31",
-      "sha256": "e4aa6b7c9aa170b734d31c8ee6fae15acb219a6608c2830fbeaa6c13720665c3",
-      "bytes": 1421151
+      "sha256": "1da48ef3c58e6502f323f139e80ab9cdf60a148c4f208ddc44fbb6f154bb90c3",
+      "bytes": 1424711
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.11",
-      "sha256": "f6c2d19550727a2599b2f08301910fdd56fa6b0396aa365018089c3928e89fac",
-      "bytes": 2043348
+      "sha256": "7f9476f16b91c2341af1d066aa007b4a400ecc91ecb1e3ed278c3097e79efa27",
+      "bytes": 2046908
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.10",
-      "sha256": "7c814c2eaebfe8221a473942ad7746f2b77fe82078a4402b2b60ccd101eb1720",
-      "bytes": 1225799
+      "sha256": "5e0374a326a9ebf1dd5ae2e61435057cb91df1230f5e31d39eaa1364ebb1f81b",
+      "bytes": 1229359
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.14",
-      "sha256": "a9591240a9a61f73d1dbaca93bd2371eb09a01160c2a574b276b97bc2ebf774d",
-      "bytes": 1142172
+      "sha256": "ca4c50dc7b3e592b4ab3745d03af78dd2fa251ea12b475f1d562ccb1ac154406",
+      "bytes": 1145732
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.18",
-      "sha256": "1bc573c27faf99f811271b55feb042d2c73e6d70fd5a34132321dc23daba1d8a",
-      "bytes": 1074578
+      "sha256": "bdfab5c24de0e0c03e47cd0f8c926d9e512d6957761cff4b13ccb146c09a08b7",
+      "bytes": 1078138
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.16",
-      "sha256": "a8b4c26dd854c2ef8825363c785b11ec11167e0443ddd96054afc02ece9644bf",
-      "bytes": 1994051
+      "sha256": "8aaefb9eb9cfc969f04369975c581460394cfe72f624f2bbe11b59b9b1368991",
+      "bytes": 1997611
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.1",
-      "sha256": "c9618416d15701f9c4e5bc948d3d5b8d1f823cc59da5b81e84d2b938e5db3176",
-      "bytes": 905332
+      "sha256": "70e0695c06620b1a7b85c308a84f8ec4930a267ffb4918f05f9521d10e0e558c",
+      "bytes": 908892
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.27",
-      "sha256": "f9d1c72a20e48c23caa765faea6133881dca2544c85ffae417e730c572037cd9",
-      "bytes": 2109330
+      "sha256": "0a118bcc39cb46bb2eb7844e82065dd3004304472bccfc5d5b5cbcacebc45004",
+      "bytes": 2113008
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "ac34a6fa32fe3fc4e0e9156505c27f1b46b0993da1d1a5656a01c684c8ad9f9f",
+  "enginesSha256": "24161672fc9dd3696f2c511f9a1f3f79ff7a1491eef6c119b368e33a44c2be5e",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
