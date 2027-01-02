@@ -22,7 +22,14 @@ const A = (itens, janela = W('2026-12-24T05:30'), porId = 'P1') => R.abertos({ i
 
 test('padrões e versão', () => {
   assert.equal(R.VERSAO, 1);
-  assert.deepEqual(R.PADRAO, { man: { on: true, antes: true, depois: true, antesMin: 30, depoisMin: 60 }, chkEnviado: { on: true }, chkConcluido: { on: true }, chkPrazo: { on: true }, turnoFechado: { on: true }, aberto12h: { on: false }, versao: { on: false } });
+  assert.deepEqual(R.PADRAO, { man: { on: true, antes: true, depois: true, antesMin: 30, depoisMin: 60 }, chkEnviado: { on: true }, chkConcluido: { on: true }, chkPrazo: { on: true }, turnoFechado: { on: true }, aberto12h: { on: false }, versao: { on: false }, desafioNok: { on: false } });
+});
+
+test('desafio reprovado: diz o desafio e o checklist, nunca a pessoa; sem dado, não inventa', () => {
+  const p = x => JSON.parse(JSON.stringify(R.texto('desafioNok', x)));
+  assert.deepEqual(p({ nome: 'Metro do turno', desafio: 'Desafio de vácuo', porId: 'P1' }), { titulo: 'Desafio reprovado', corpo: 'Desafio de vácuo, no Metro do turno. Siga o procedimento oficial.' });
+  assert.deepEqual(p({ desafio: 'Desafio de vácuo' }), { titulo: 'Desafio reprovado', corpo: 'Desafio de vácuo. Siga o procedimento oficial.' });
+  assert.deepEqual(p(null), { titulo: 'Desafio reprovado', corpo: 'Siga o procedimento oficial.' });
 });
 
 test('janela: o turno da madrugada é do dia em que começou; folga de 2 h antes do início', () => {

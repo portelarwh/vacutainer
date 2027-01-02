@@ -125,6 +125,8 @@ Quem muda `celular/turno-regras` ou `celular/avisos-regras` roda depois `node sc
 
 **Cronômetro (entrega 13):** ao montar, escolha Sem tempo, Tempo total ou Por atividade. Quem preenche toca em **Iniciar** e depois em **OK e próxima**. Precisa do receptor publicado com o `receptor-drive.gs` atual; com o anterior, o checklist vai sem cronômetro e o app avisa. Regras em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › CHK-CRONO.
 
+**Pedido no NOK e aviso de desafio reprovado (entrega 21):** os dois vêm desligados e precisam do receptor 9. Ligue em Administração › Apps de celular e envie o cadastro aos celulares, primeiro ao da liderança. Regras em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › entrega 21.
+
 ## Cadastro de campo no Drive (receptor v8, 24/12/2026)
 
 O lado do celular é o Cadastro de campo do ADM (seção acima, Linha 2.53.0). O receptor v8 inclui tudo o que a v7 faz. Também recusa (`invalido`) criar checklist com duas perguntas de mesma `chave`, ou incluir num já enviado uma com a `chave` de outra dele: a plataforma recusaria o arquivo na importação. O que já estava gravado não é conferido.
