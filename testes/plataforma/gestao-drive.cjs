@@ -125,7 +125,7 @@ const backup = (ap, em, mt, mm, rt) => ({ a: 'linha-plataforma', v: 1, id: 'bk-l
     const so = await novo(() => { localStorage.setItem('linha.instalado', '1'); localStorage.setItem('linha.backup', JSON.stringify({ url: 'https://script.google.com/macros/s/TESTE-GESTAO/exec', token: 'grava-ficticio', auto: false, arq: true })); });
     const dela = []; so.on('request', q => { if (q.method() === 'POST') dela.push(JSON.parse(q.postData())); });   // só os pedidos deste celular (os outros continuam abertos)
     await so.waitForTimeout(4000);
-    assert.deepEqual(dela.filter(o => o.acao === 'ler' || o.acao === 'listar').map(o => [o.acao, o.sub, o.nome]), [['ler', 'Gestao', 'indice.json']], 'quem não usa a Gestão só confere o índice dos modelos');
+    assert.deepEqual(dela.filter(o => o.acao === 'ler' || o.acao === 'listar').map(o => [o.acao, o.sub, o.nome]), [['ler', 'Gestao', 'atualizacao.json'], ['ler', 'Gestao', 'indice.json']], 'quem não usa a Gestão só confere os dois índices: o da plataforma (4.0.38) e o dos modelos');
     console.log('ok celular que não usa a Gestão só confere o índice dos modelos, uma vez');
 
     // 6. o token de leitura não lê a raiz (os backups)

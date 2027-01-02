@@ -90,15 +90,15 @@ const backup = (ap, em, mt, mm, rt) => ({ a: 'linha-plataforma', v: 1, id: 'bk-l
     assert.equal(pedidos.length, 0, 'tela escondida não consulta o Drive');
     await c.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); });
     await c.waitForFunction(() => true); await c.clock.runFor(1000);
-    assert.ok(pedidos.some(o => o.acao === 'ler' && o.nome === 'indice.json'), 'ao voltar ao app consulta o Drive: ' + JSON.stringify(pedidos.map(o => [o.acao, o.nome])));
+    /* a rodada inteira: o índice da plataforma (4.0.38), o da equipe e o da Gestao, nesta ordem */
+    const INDICES = [['ler', 'Gestao', 'atualizacao.json'], ['ler', 'Gestao/equipe', 'indice.json'], ['ler', 'Gestao', 'indice.json']], rodada = async () => { for (let i = 0; i < 60 && pedidos.length < 3; i++) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 300)); return pedidos.map(o => [o.acao, o.sub, o.nome]); };
+    assert.deepEqual(await rodada(), INDICES, 'ao voltar ao app consulta o Drive: ' + JSON.stringify(pedidos.map(o => [o.acao, o.nome])));
     console.log('ok tela escondida não consulta; ao voltar ao app consulta na hora');
 
     // sem internet: nada é pedido
     pedidos.length = 0; await cli.setOffline(true); await c.clock.runFor(300e3);
     assert.equal(pedidos.length, 0, 'sem internet não consulta');
-    /* GERAR-ATUALIZACAO (4.0.38): a volta do sinal confere o que a plataforma publicou, com um pedido só (o índice dela) */
-    await cli.setOffline(false); for (let i = 0; i < 40 && !pedidos.length; i++) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 500));
-    assert.deepEqual(pedidos.map(o => [o.acao, o.sub, o.nome]), [['ler', 'Gestao', 'atualizacao.json']], 'a volta do sinal faz um pedido só');
+    await cli.setOffline(false); assert.deepEqual(await rodada(), INDICES, 'com o sinal de volta, confere uma vez');
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); assert.deepEqual(externos, [], 'sem pedido à internet além do receptor simulado');
     console.log('ok sem internet não consulta; sem erro de JavaScript');
   } finally { if (browser) await browser.close(); srv.close(); }

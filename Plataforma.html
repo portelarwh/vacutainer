@@ -76050,7 +76050,8 @@ window.VAC_DATA=(()=>{
      linha.modelos.auto e linha.mapa.auto = {d: destino, em, falhas}; destino ou chave nova começa do zero. A tentativa é marcada antes do pedido: vale também entre abas. */
   mdDest(){const c=this.cfg();return bkHash(c.url+'\n'+c.tok)},
   mdMarca(falhas,k='modelos'){ls.set('linha.'+k+'.auto',JSON.stringify({d:this.mdDest(),em:Date.now(),falhas}))},
-  async modelos(gravou){if(navigator.onLine===false||document.hidden||this.rodando||ATU.rodando||this.mdBusca||!this.cfg().ok)return;const chk=this.ve('chk'),cad=this.ve('cad');if(!chk&amp;&amp;!cad)return;   /* LINHA-BAIXA-SOBRA: o índice só interessa ao Checklist (modelos) e ao Cadastro (mapa) */
+  async modelos(gravou){if(ATU.rodando)await ATU.rodando.catch(()=>{});   /* espera a vez, não a perde: a próxima seria só em 60 s */
+   if(navigator.onLine===false||document.hidden||this.rodando||this.mdBusca||!this.cfg().ok)return;const chk=this.ve('chk'),cad=this.ve('cad');if(!chk&amp;&amp;!cad)return;   /* LINHA-BAIXA-SOBRA: o índice só interessa ao Checklist (modelos) e ao Cadastro (mapa) */
    const d=this.mdDest(),mapa=()=>!!lerLS('linha.mapa',null),por=(k,tem,pronto,baixa)=>{const s=lerLS('linha.'+k+'.auto',null),v=s&amp;&amp;s.d===d?s:null,f=v&amp;&amp;+v.falhas||0,passou=v?Date.now()-v.em:-1;return{k,tem,f,baixa,espera:passou>=0&amp;&amp;(f?!gravou&amp;&amp;passou<Math.min(60,2**(f-1))*60e3:pronto&amp;&amp;passou<6*36e5)}};
    const L=[...(chk?[por('modelos',!!MD.oficial(),!!MD.oficial(),async I=>await this.baixarModelos(I)||!!MD.oficial())]:[]),
     ...(cad?[por('mapa',mapa(),true,async I=>I.mp&amp;&amp;I.mp.h?this.baixarMapa(I):chk||mapa())]:[])];   /* nenhum mapa publicado: com o Checklist, confere de novo com ele (6 h); só com o Cadastro, a espera dobra até 1 h */
