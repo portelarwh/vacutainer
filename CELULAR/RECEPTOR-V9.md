@@ -134,7 +134,7 @@ acessoCancelar  ac: { id }  → { id, avisos, repetido? }
 
 ### 3.4 No editor do Apps Script
 
-`prepararAcesso` lê `ACESSO_ADM` (o ID da pessoa ADM), cria `ACESSO_SEGREDO` na primeira vez e escreve no registro um convite de ADM. Rodar de novo faz só outro convite (celular ADM perdido). Apagar `ACESSO_SEGREDO` e rodar cancela **todos** os celulares. Os acionadores da seção 8 são de `prepararJuncao`, depois de publicar.
+`prepararAcesso` lê `ACESSO_ADM` (o ID da pessoa ADM), cria `ACESSO_SEGREDO` na primeira vez e deixa um convite de ADM na propriedade `ACESSO_CONVITE` (`Código: 000000 · Link: …#convite=<id>`, ou `Convite: <id>` sem `AVISO_SITE`). O registro de execução não mostra código nem convite. A propriedade some quando ele é usado, trocado ou cancelado. Rodar de novo faz só outro convite (celular ADM perdido). Apagar `ACESSO_SEGREDO` e rodar cancela **todos** os celulares. Os acionadores da seção 8 são de `prepararJuncao`, depois de publicar.
 
 ## 4. Senha do app
 
@@ -146,7 +146,7 @@ acessoTrocarSenha  ac: { atual, nova }  → { repetido? }
 - Precisa da chave. O app não guarda a senha, nem em resumo. Não é a senha da plataforma.
 - 5 erros seguidos bloqueiam por 5 minutos, para conferir e para trocar: `senha` traz `restam`; `senha-bloqueada` traz `ate` e `faltamS`. A chave continua valendo para enviar dados: bloqueio de senha nunca segura registro.
 - Cada pedido de troca vale um palpite. Repetir a troca com a mesma `atual` e a mesma `nova` responde `repetido: true` (resposta perdida).
-- Sem rede não há como conferir; o que fazer nesse caso é da entrega 9.
+- Hoje o app não chama estas duas ações: a senha é criada na ativação e não é pedida de novo.
 
 ## 5. Registros do celular
 
