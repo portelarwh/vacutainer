@@ -73,14 +73,17 @@ A caixa recebe num lugar só turnos, paradas do painel, atendimentos, rotinas, c
 **O que entra e o que vale**
 
 - **Mesmo registro por caminhos diferentes:** entra uma vez. Vale a edição mais nova, e a hora da edição nunca passa da hora em que chegou. Celular mais de 5 min adiantado só prova que a edição foi antes de chegar. Se isso não basta para saber qual é a mais nova, a pessoa escolhe vendo as duas: na página dona, se já estava gravado; em Verificar manualmente, se ainda está na caixa. No checklist vale a maior `rev`. Com a mesma `rev`, vale o arquivo juntado por último, e o pedido da liderança já recebido não se perde.
-- **Pedido da liderança depois de gravado:** o checklist volta a faltar. A Linha 360° acrescenta só os pedidos novos, sem mexer nas respostas.
+- **Pedido da liderança depois de gravado:** o checklist volta a faltar. A Linha 360° acrescenta só os pedidos novos, sem mexer nas respostas. Cada pedido é de uma pergunta: dois pedidos iguais em perguntas diferentes são dois (teste `caixa-revisao` 16).
+- **Duas abas no mesmo instante:** se outra aba recebe uma versão mais nova enquanto esta marca a que conferiu, a nova continua pendente, em todos os tipos (teste `caixa-revisao` 17).
 - **Um atendimento, uma OS:** na gravação, Equipamentos relê a base e compara `origem.ref`. Se outra estação já criou a OS, usa a dela.
 - **Rotina e atendimento rápido:** vale a edição mais nova. Mesma hora com dado diferente, ou registro corrigido no computador, só um a um e com pergunta. Campos aditivos na base: `rev` (hora da edição no celular) e `assin` (assinatura do conteúdo) e, só com o celular adiantado, `chegou` (quando chegou; também na revisão da OS e no `celular` do turno). Registro sem eles e com dado diferente também pergunta.
-- **Gravado que chega de novo:** igual não muda nada; mudado volta a pendente.
+- **Gravado que chega de novo:** igual não muda nada; mudado volta a pendente, sem o nome e a hora de quem gravou a versão anterior.
+- **Versões diferentes com a mesma hora:** cada uma gera a sua pergunta, também a terceira. Sem entrar, não dá para responder.
+- **Turno sem hora de edição:** a caixa o reconhece na base pelo conteúdo (`assinaturaPacote`). O que foi gravado antes da 4.0.30 sem essa hora precisa de um Gravar a mais.
 - **`tudo.json`:** registro ausente não quer dizer apagado. Só a lista `apagados` apaga, e a página dona avisa se o apagado ainda está na base dela.
 - **Item tirado da lista:** deixa uma marca. O `tudo.json` do dia seguinte não o traz de volta; o QR ou o arquivo só dele traz. A tela diz quantos ficaram fora e oferece **Trazer de volta**. Sem entrar, Remover e Trazer de volta ficam travados.
 - **Registro fora do formato:** fica de lado, com o motivo e Remover. O resto segue. Vale também para o que já estava guardado.
-- **Tipo desconhecido:** fica na caixa como Não reconhecido, até 500; a tela diz quantos ficaram e quantos não couberam. **Versão mais nova:** o pacote inteiro é recusado, com o aviso de atualizar a plataforma.
+- **Tipo desconhecido:** fica na caixa como Não reconhecido, até 500; a tela diz quantos ficaram e quantos não couberam. Dois com o mesmo código e conteúdo diferente ficam os dois (teste `caixa-nucleo` 8). **Versão mais nova:** o pacote inteiro é recusado, com o aviso de atualizar a plataforma.
 - **Arquivo cortado:** é recusado inteiro.
 - **Outra linha:** a tela pergunta quando nenhum equipamento nem catálogo dos registros está no cadastro. Nome de linha diferente só gera aviso, porque o nome no celular pode estar antigo. O `tudo.json` não diz a linha.
 

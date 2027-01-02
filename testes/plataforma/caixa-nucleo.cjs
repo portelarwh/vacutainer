@@ -43,6 +43,8 @@ const lp = (x = {}) => ({ a: 'linha-plataforma', v: 1, mt: [], mm: [], ...x }), 
     await Promise.all([p.evaluate(() => C.gravado('manutencao:q1', 1, null, 'OS-1')), q.evaluate(() => C.validar('manutencao:q1', { eq: 'EQ09' }))]); await p.evaluate(() => C.pronto()); assert.deepEqual(await p.evaluate(() => { const i = C.item('manutencao:q1'); return [i.st, i.ref, i.val.eq]; }), ['gravado', 'OS-1', 'EQ09']);
     // a página gravou a versão que leu; no meio chegou uma mais nova: a nova continua pendente
     const pac = await p.evaluate(() => C.item('meu-turno:p1').p); await q.evaluate(x => C.guarda(x), lp({ mt: [mt('p1', { editadoEm: '2026-11-20T15:00:00.000Z', c: 'NOVO' })] })); await p.evaluate(x => C.gravado('meu-turno:p1', 1, null, 'Lançamento', x), pac); assert.deepEqual(await p.evaluate(async () => { await C.pronto(); const i = C.item('meu-turno:p1'); return [i.st, i.p.c]; }), ['pendente', 'NOVO']);
+    // marcar com o pacote conferido também não alcança a versão nova; sem situação (null), só acrescenta e a situação guardada pela outra aba fica
+    await p.evaluate(x => C.marcar('meu-turno:p1', 'gravado', {}, x), pac); assert.equal(await p.evaluate(async () => { await C.pronto(); return C.item('meu-turno:p1').st; }), 'pendente'); await q.evaluate(() => { C.bc.postMessage = () => { }; return C.gravado('meu-turno:p3', 1, null, 'L'); }); await p.evaluate(() => C.marcar('meu-turno:p3', null, { aviso: 'x' })); assert.deepEqual(await p.evaluate(async () => { const i = C.item('meu-turno:p3'); return [i.st, i.ref, i.aviso]; }), ['gravado', 'L', 'x']);
     // aba que não recebeu o recado (canal desligado) acerta ao voltar
     await q.evaluate(() => { C.bc.onmessage = null; }); await p.evaluate(() => C.remover('meu-turno:p2')); await q.evaluate(() => dispatchEvent(new Event('focus'))); await q.waitForFunction(() => !C.item('meu-turno:p2'), null, { timeout: 5000 });
   });
@@ -106,6 +108,24 @@ const cad = { linhas: [{ codigo: 'VAC', nome: 'Linha Vacutainer' }], equipamento
     // parada apagada no celular depois de chegar: vira apagada, para a Produção tirar
     await p.evaluate(x => C.guarda(x), lp({ pa: [LID.item({ r: par(0, 8), d: dec(0, 8), cru: dec(0, 8) })] })); assert.deepEqual(await p.evaluate(async x => { await C.guarda(x); const i = C.lista('pa').find(i => i.p.id.endsWith('8')); return [i.p.apagado, i.p.dec ?? null, C.situacao(i)]; }, D), [true, null, 'gravar']);
     const ck = (rev, x) => B.checklist('chk-1', 0, { rev, ...x }); assert.deepEqual(await p.evaluate(async L => { const o = []; for (const d of L) { const r = await C.guarda(d); o.push([r.novos, r.atualizados, r.iguais]); } const i = C.item('linha-checklist:chk-1'), b = await C.corpo(i.k); return [o, i.p.rev, i.p.respostas ?? null, b.rev, b.pedidos.length, b.respostas.length]; }, [ck(2), ck(2), ck(1), ck(3), ck(3, { pedidos: [{ item: 'MET-01', tipo: 'os' }] })]), [[[1, 0, 0], [0, 0, 1], [0, 0, 1], [0, 1, 0], [0, 0, 1]], 3, null, 3, 1, 1]);
+  });
+
+  await bloco('8', 'versão nova não leva o autor da antiga; terceira versão com a mesma hora também pergunta; dois não reconhecidos com o mesmo código ficam os dois', async ctx => {
+    const p = await aba(ctx), G = (x, o) => p.evaluate(async ([x, o]) => { const r = await C.guarda(x, o); return [r.novos, r.atualizados, r.iguais, r.conflitos]; }, [x, o]), N = '2026-11-20T12:00:00.000Z', grava = k => p.evaluate(k => C.marcar(k, 'gravado', { em: '2026-11-20T11:00:00.000Z', por: 'Ana', porId: '1', ref: 'L1', ok: 1 }), k), quem = k => p.evaluate(async k => { await C.pronto(); const i = C.item(k); return [i.st, i.por ?? null, i.porId ?? null, i.ref ?? null, i.em ?? null]; }, k);
+    /* gravado por A; a versão nova foi gravada por outra pessoa, noutro computador: a conferência não pode pôr o nome nem a hora de A nela */
+    await G(lp({ mt: [mt('a')] })); await grava('meu-turno:a'); await G(lp({ mt: [mt('a', { editadoEm: N, c: 'N' })] })); assert.deepEqual(await quem('meu-turno:a'), ['pendente', null, null, null, null]); await p.evaluate(() => C.confere('mt', () => ({ st: 'gravado', ref: 'L2' }))); const q = await quem('meu-turno:a'); assert.deepEqual(q.slice(0, 4), ['gravado', null, null, 'L2']); assert.notEqual(q[4], '2026-11-20T11:00:00.000Z');
+    const ck = rev => B.checklist('chk-8', 0, { rev }); await p.evaluate(x => C.guarda(x), ck(1)); await grava('linha-checklist:chk-8'); await p.evaluate(x => C.guarda(x), ck(2)); assert.deepEqual(await quem('linha-checklist:chk-8'), ['pendente', null, null, null, null]);
+    /* a mesma versão de novo continua com quem gravou */
+    await G(lp({ mm: [mm('b')] })); await grava('manutencao:b'); await G(tudo({ mm: [{ ...mm('b'), _em: mm('b').editadoEm, _recebidoEm: N }] })); assert.deepEqual((await quem('manutencao:b')).slice(0, 4), ['gravado', 'Ana', '1', 'L1']);
+    /* mesma hora: cada conteúdo diferente é uma pergunta; o que já foi respondido não volta */
+    await G(lp({ mt: [mt('c')] })); assert.deepEqual(await G(lp({ mt: [mt('c', { c: 'B' })] })), [0, 0, 0, 1]); const av = () => p.evaluate(() => C.avisos().map(a => [a.p && a.p.c, a.k])); await p.evaluate(k => C.visto(k), (await av())[0][1]);
+    assert.deepEqual(await G(lp({ mt: [mt('c', { c: 'B' })] })), [0, 0, 1, 0]); assert.equal((await av()).length, 0); assert.deepEqual(await G(lp({ mt: [mt('c', { c: 'Z' })] })), [0, 0, 0, 1], 'a terceira versão não some calada'); const L = await av(); assert.deepEqual(L.map(x => x[0]), ['Z']);
+    await grava('meu-turno:c'); await p.evaluate(k => C.usar(k), L[0][1]); assert.deepEqual([await p.evaluate(() => C.item('meu-turno:c').p.c), await quem('meu-turno:c')], ['Z', ['pendente', null, null, null, null]]);
+    /* não reconhecidos */
+    const X = L => p.evaluate(async P => { const r = await C.guarda(P); return [r.outros, r.semLugar, C.lista('x').map(i => i.p && i.p.v2).sort()]; }, tudo({ coisas: L })), x = v2 => ({ id: 'z1', v2 });
+    assert.deepEqual(await X([x('A'), x('B'), x('A')]), [2, 0, ['A', 'B']]); assert.deepEqual(await X([x('B'), x('A')]), [2, 0, ['A', 'B']], 'de novo, noutra ordem, não repete'); assert.equal((await disco(p)).filter(r => r[0].startsWith('x:')).length, 2);
+    /* a plataforma passou a reconhecer o registro: nenhuma das duas cópias de lado fica */
+    await p.evaluate(async P => { await C.guarda(P); }, { ...tudo(), mt: [{ ...mt('y'), s: {} }, { ...mt('y'), s: { a: 1 } }] }); assert.equal(await p.evaluate(() => C.lista('x').length), 4); await G(lp({ mt: [mt('y')] })); assert.deepEqual(await p.evaluate(() => [C.lista('x').length, C.item('meu-turno:y').st]), [2, 'pendente']);
   });
 
   await bloco('7', '30 dias cheios: guarda e abre sem travar', async ctx => {
