@@ -219,7 +219,7 @@ const CASOS = {
     assert.equal(R.o3, 7000, 'OEE-03: a madrugada fica no período');
     assert.equal(R.o1.Q, null, 'OEE-01: Q ausente'); assert.equal(R.o1.porMesQ, null); assert.equal(R.o1.porMesScrap, null); assert.deepEqual(R.o1.porDia, [null]);
     assert.match(R.o9, /não tem PPH/, 'OEE-09: erro do intervalo');
-    assert.equal(R.o5.boa, 410000, 'OEE-05: regra atual mantida (o dia passa a ter só os turnos do arquivo)'); assert.equal(R.o5.aviso, true, 'OEE-05: a prévia avisa o turno que sai');
+    assert.equal(R.o5.boa, 790000, 'OEE-05 e D03 (01/01/2027): T1 novo (410.000) + T2 que não veio e fica (380.000)'); assert.equal(R.o5.aviso, true, 'OEE-05: a prévia avisa o turno que não veio');
     assert.equal(R.o6, null, 'OEE-06: planilha sem scrap não vira Q 100%');
     assert.ok(R.o8.net >= 0 && (R.o8.oee == null || R.o8.oee >= 0), 'OEE-08: sem tempo/OEE negativo · ' + JSON.stringify(R.o8)); assert.equal(R.o8.erro, true, 'OEE-08: erro');
     assert.deepEqual(erros, []); await page.close();
