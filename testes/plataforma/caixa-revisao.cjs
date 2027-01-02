@@ -4,7 +4,7 @@
 //  5. checklist da mesma versão: o arquivo antigo não apaga o pedido da liderança; pedido novo depois de gravado volta a faltar e entra sozinho;
 //  6. sem entrar, Remover fica travado; o removido volta só quando a pessoa pede;  7. 600 não reconhecidos: a tela diz quantos ficaram e quantos não couberam;
 //  14. no clique, "gravando na pasta"; "gravado" só com a pasta confirmada;  15. turno coberto por outra estação volta a pendente;
-//  16. pedido da liderança é por pergunta;  17. versão mais nova guardada por outra aba no mesmo instante não vira gravada;  18. turno sem hora de edição e a trava do Ficar com a da caixa;  19. parada superada e apagado no celular;  20. em branco não é zero, turno sem unidade;  21. celular adiantado;  22. cópia restaurada com a versão antiga;
+//  16. pedido da liderança é por pergunta;  17. versão mais nova guardada por outra aba no mesmo instante não vira gravada;  18. turno sem hora de edição e a trava do Ficar com a da caixa;  19. parada superada e apagado no celular;  20. em branco não é zero, turno sem unidade;  21. celular adiantado;  22. cópia restaurada com a versão antiga;  23. navegador apagou os dados: reabrir devolve o checklist;
 //  8. permissão parcial: grava na Produção e não em Equipamentos;  9. proposta de modelos pela caixa, na pasta;  10. 90 dias cheios: mede.
 const assert = require('assert/strict'), duas = require('./duas-estacoes.cjs'), quadro = require('./quadro-pronto.cjs'), cheio = require('./caixa-dados.cjs'), fabrica = require('./chk-doc.cjs');
 const so = process.argv[2], falhas = [], CAP = process.env.CAPTURAS, NOMES = { portal: 'Módulo Administração', oee: 'Módulo Produção', equip: 'Módulo Equipamentos', linha: 'Módulo Linha 360°' };
@@ -296,6 +296,16 @@ duas('equip?aba=os', NOMES.equip, async (A, B) => {
       await B.f.evaluate(c => { const d = Store.lidoDir, b = Store.data; Store.data = c; Store.lidoDir = null; caixaConfere(); Store.lidoDir = d; Store.data = b; }, velha); await B.p.waitForTimeout(200); await todos(K.slice(0, 2), 'gravado'); await le();
     });
     for (const X of [A, B]) await X.f.evaluate(() => vacCelCaixa.gravar({ itens: [] })); assert.deepEqual(erra, []);
+  });
+  await bloco('23', 'dados do navegador apagados, base restaurada sem o checklist: reabrir o mesmo arquivo devolve o conteúdo e ele grava', async () => {
+    /* A grava e sai da página; B só tem o arquivo, que a base já tem */
+    await linha(A); await A.f.evaluate(() => vacCelCaixa.gravar({ itens: [] })); const cat = await A.f.evaluate(() => ({ itens: cilItens(null, true), cl: cilCL(null, true) })), ck = fabrica(cat, { A: cats.pes[0], B: cats.pes[1], L: cats.pes[2] }, '2026-11-13T09:10:00.000Z').pronto('chk-semc', { dia: '2026-11-13' }), k = 'linha-checklist:chk-semc', antes = await disco(LIB);
+    const sit = () => B.f.evaluate(k => [vacCelCaixa.situacao(vacCelCaixa.item(k)), vacCelCaixa.painel().ck.faltam], k), importa = async (X, volta) => { await X.f.evaluate(() => CelCk.abrir()); assert.equal(await X.f.locator('#cilCelPrev [data-celsub]').count(), volta ? 1 : 0, 'só o que saiu da base pede Trazer de volta'); if (volta) await X.f.check('#cilCelPrev [data-celsub]'); await X.f.click('#cilCelImp'); await vira(X, k); await quieto(X); };
+    await guarda(A, ck); await importa(A); await imp(A); await linha(B); await B.f.evaluate(() => vacCelCaixa.gravar({ itens: [] })); await guarda(B, ck); await B.f.evaluate(() => Store.reload()); await vira(B, k);
+    await B.f.evaluate(async () => { const C = vacCelCaixa; await C.tx(C.mem(), 'readwrite', S => { for (const k of 'icam') S[k].clear(); }); await C.devolver(); }); await B.f.evaluate(() => Store.reload()); await B.p.waitForTimeout(400); assert.deepEqual(await sit(), ['gravado', 0], 'a base tem: nada falta');
+    await troca(LIB, b => { const rev = b.rev; for (const x of Object.keys(b)) delete b[x]; Object.assign(b, structuredClone(antes), { rev }); }); await B.f.evaluate(() => Store.reload()); await vira(B, k, 'pendente'); assert.deepEqual(await sit(), ['problema', 1]);
+    await B.f.evaluate(() => CelCk.abrir()); await vira(B, k, 'erro'); await guarda(B, ck); await B.f.waitForFunction(k => !vacCelCaixa.item(k).semCorpo, k); assert.deepEqual(await sit(), ['conferir', 1]); await importa(B, true);
+    assert.equal((await disco(LIB)).cil.execucoes.filter(e => JSON.stringify(e).includes('chk-semc')).length, 1); assert.deepEqual(await sit(), ['gravado', 0]); await B.f.evaluate(() => vacCelCaixa.gravar({ itens: [] }));
   });
   await bloco('13', 'em 1366 e 768 o aviso de validação não empurra o botão e nada do quadro corta', async () => {
     const mede = (X, sel) => X.f.evaluate(sel => [...document.querySelectorAll(sel)].flatMap(t => { const c = t.closest('.tw').getBoundingClientRect(), d = document.documentElement.clientWidth; return [...t.querySelectorAll('button,a.b,.pill')].filter(b => b.getClientRects().length).map(b => [b.textContent.trim().slice(0, 30), b.getBoundingClientRect()]).filter(([, r]) => r.right > Math.min(c.right, d) + 1 || r.left < c.left - 1).map(([n]) => n); }), sel);

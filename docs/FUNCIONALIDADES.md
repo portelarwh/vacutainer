@@ -79,6 +79,7 @@ A caixa recebe num lugar só turnos, paradas do painel, atendimentos, rotinas, c
 - **Duas abas no mesmo instante:** se outra aba recebe uma versão mais nova enquanto esta marca a que conferiu, a nova continua pendente, em todos os tipos (teste `caixa-revisao` 17).
 - **Um atendimento, uma OS:** na gravação, Equipamentos relê a base e compara `origem.ref`. Se outra estação já criou a OS, usa a dela.
 - **Rotina e atendimento rápido:** vale a edição mais nova. Mesma hora com dado diferente, ou registro corrigido no computador, só um a um e com pergunta. Campos aditivos na base: `rev` (hora da edição no celular) e `assin` (assinatura do conteúdo) e, só com o celular adiantado, `chegou` (quando chegou; também na revisão da OS e no `celular` do turno). Registro sem eles e com dado diferente também pergunta.
+- **Navegador apagou os dados com a página aberta:** a lista volta pela memória da página, mas sem o conteúdo dos checklists. O gravado continua gravado; o que falta gravar aparece como problema e pede o arquivo. Abrir o mesmo arquivo de novo devolve o conteúdo (testes `caixa-nucleo` 11 e `caixa-revisao` 23).
 - **Gravado que chega de novo:** igual não muda nada; mudado volta a pendente, sem o nome e a hora de quem gravou a versão anterior.
 - **Versões diferentes com a mesma hora:** cada uma gera a sua pergunta, também a terceira. Sem entrar, não dá para responder.
 - **Turno sem hora de edição:** a caixa o reconhece na base pelo conteúdo (`assinaturaPacote`). O que foi gravado antes da 4.0.30 sem essa hora precisa de um Gravar a mais.

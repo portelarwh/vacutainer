@@ -2590,9 +2590,14 @@ const vacCelCaixa = {
     if (r.passou) this.conta(m, null);
   },
   passa(V, c) { let n = 0;
-    for (const i of c.itens) { if (!i || !i.k || !i.p &amp;&amp; i.st !== 'fora' &amp;&amp; i.tipo !== 'x') continue; const a = V.item(i.k); n++;
+    for (const x of c.itens) { if (!x || !x.k || !x.p &amp;&amp; x.st !== 'fora' &amp;&amp; x.tipo !== 'x') continue; const i = x.tipo === 'ck' &amp;&amp; x.st !== 'fora' ? { ...x, semCorpo: true } : x;   /* o corpo não vem junto, nem o do gravado: reabrir o arquivo o devolve */
+      const a = V.item(i.k); n++;
       if (!a) { V.por(i); continue; } if (i.st === 'fora' || i.tipo === 'x') continue;
-      if (i.tipo === 'ck' &amp;&amp; a.st !== 'fora') { if (i.p.rev > a.p.rev || i.p.rev === a.p.rev &amp;&amp; i.st === 'gravado' &amp;&amp; a.st !== 'gravado' &amp;&amp; !this.faltaPed(i.p.peds, a.p.peds)) V.por(i); continue; }
+      if (i.tipo === 'ck' &amp;&amp; a.st !== 'fora') { const b = (a.p.peds || []).filter(x => !(i.p.peds || []).includes(x));
+        if (i.p.rev > a.p.rev) { V.por(b.length &amp;&amp; a.st !== 'gravado' ? { ...this.semAutor(i), st: 'pendente', p: { ...i.p, peds: [...(i.p.peds || []), ...b] } } : i); V.corpo(i.k, null); }   /* o corpo que está lá é da versão anterior */
+        else if (i.p.rev === a.p.rev &amp;&amp; i.st === 'gravado' &amp;&amp; a.st !== 'gravado' &amp;&amp; !b.length) { const { semCorpo, ...j } = i; V.por({ ...j, p: a.p, gd: a.gd, ...(a.semCorpo ? { semCorpo } : {}) }); }   /* a outra aba tem o corpo: fica */
+        else if (i.st !== 'gravado' &amp;&amp; this.faltaPed(a.p.peds, i.p.peds)) { const o = V.corpoDe(i.k); if (o) { const d = this.ckSoma(o, { rev: i.p.rev, pedidos: this.pedVolta(i.p.peds, o.lista) }), p = this.ckResumo(d); if (this.faltaPed(a.p.peds, p.peds)) { V.por({ ...this.semAutor(a), p, st: 'pendente', erros: null }); V.corpo(i.k, d); } } }
+        continue; }
       if (a.st === 'fora') { if (i.st !== 'gravado' &amp;&amp; !this.antes(i.p, i, a) &amp;&amp; a.h !== this.somaDe(i.p)) V.por(i); continue; }
       if (this.igual(a.p, i.p)) { if (i.st === 'gravado' &amp;&amp; a.st !== 'gravado') V.por({ ...i, p: a.p }); } else if (!this.antes(i.p, i, a)) V.por(i); }
     for (const a of Array.isArray(c.avisos) ? c.avisos : []) if (a &amp;&amp; a.k &amp;&amp; !V.aviso(a.k)) V.porAviso(a);
@@ -2635,10 +2640,11 @@ const vacCelCaixa = {
   /* os dados do site foram apagados com a página aberta: o que está na memória volta inteiro, menos o corpo dos checklists, que não fica nela.
      Outra aba já começou uma caixa nova? Os dois lados se juntam */
   async devolve(m) {
-    const de = { itens: [...m.conf.values()].map(r => r.i.tipo === 'ck' &amp;&amp; r.i.st !== 'gravado' &amp;&amp; r.i.st !== 'fora' ? { ...r.i, semCorpo: true } : r.i), avisos: [...m.confA.values()] };
+    const de = { itens: [...m.conf.values()].map(r => r.i), avisos: [...m.confA.values()] };
     const r = await this.tx(m, 'readwrite', (S, pede) => pede([S.i.getAll(), S.a.getAll(), S.m.get('caixa')], (I, A, M) => {
       const itens = new Map(I.sort((a, b) => a.o - b.o).map(x => [x.k, x])), avisos = new Map(A.map(a => [a.k, a])), meta = M ? { ...m.meta, ...M } : { ...m.meta, nasc: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }; delete meta.k; delete meta.sumiu;
-      const V = this.vista(itens, avisos, meta); this.passa(V, de); this.grava(S, itens, avisos, meta, V.J); return { itens, avisos, meta }; }));
+      const faz = (...C) => { const V = this.vista(itens, avisos, meta, new Map(Q.map((k, j) => [k, C[j]]))); this.passa(V, de); this.grava(S, itens, avisos, meta, V.J); return { itens, avisos, meta }; },
+        Q = de.itens.filter(i => { const a = (itens.get(i.k) || {}).i; return i.tipo === 'ck' &amp;&amp; i.st !== 'fora' &amp;&amp; i.st !== 'gravado' &amp;&amp; a &amp;&amp; a.st !== 'fora' &amp;&amp; !a.semCorpo &amp;&amp; i.p.rev <= a.p.rev &amp;&amp; this.faltaPed(a.p.peds, i.p.peds); }).map(i => i.k); return Q.length ? pede(Q.map(k => S.c.get(k)), faz) : faz(); }));
     m.est = 'ok'; m.erro = ''; this.assume(m, r); this.marca(m); this.conta(m, null); this.muda('lida');
   },
   /* botão "Guardar de novo" depois de o navegador apagar os dados */
@@ -2840,6 +2846,8 @@ const vacCelCaixa = {
   /* a mesma, de um pedido como veio no documento */
   pedDe(x, lista) { const t = v => String(v ?? '').trim().slice(0, 40); return this.pedK({ item: x.item, tipo: x.tipo, porId: t(x.porId), em: isNaN(Date.parse(t(x.em))) ? '' : t(x.em) }, lista); },
   ckPeds: d => { const J = new Set(), R = []; for (const x of (Array.isArray(d.pedidos) ? d.pedidos : []).slice(0, 50)) { if (!x || typeof x !== 'object' || !['acao', 'os'].includes(x.tipo) || J.has(x.item + '|' + x.tipo)) continue; J.add(x.item + '|' + x.tipo); R.push(vacCelCaixa.pedDe(x, d.lista)); } return R; },
+  /* os pedidos de volta, pelas identidades guardadas no item, quando o corpo se perdeu: são os quatro campos que a base guarda */
+  pedVolta: (K, lista) => (K || []).map(k => { const [tipo, porId, em, ...x] = String(k).split('|'), q = x.join('|'), c = q[0] === '#' &amp;&amp; (Array.isArray(lista) ? lista : []).find(y => y &amp;&amp; y.chave &amp;&amp; '#' + String(y.chave).slice(0, 60) === q); return q[0] === '#' &amp;&amp; !c ? null : { item: c ? String(c.id) : q, tipo, porId, em }; }).filter(Boolean),
   faltaPed: (tem, quer) => (quer || []).some(x => !(tem || []).includes(x)),
   /* o documento que vale (d) com os pedidos e tempos que só o outro (o) tem. O que d já tem não muda nem se repete. De outra versão, só pedido de pergunta que d ainda tem */
   ckSoma(d, o) { if (!o) return d; const ob = x => x &amp;&amp; typeof x === 'object', L = x => Array.isArray(x) ? x : [], Q = d.rev === o.rev ? null : new Set([...L(d.lista), ...L(d.avulsas)].filter(ob).map(x => String(x.id)).concat(L(d.cl).filter(ob).map(x => 'cl|' + x.id)));
@@ -2848,19 +2856,21 @@ const vacCelCaixa = {
   /* corpos guardados de que a soma precisa: a mesma versão com outro conteúdo, ou pedido que só um dos dois tem */
   ckCorpos(R, itens) { return [...new Set(R.L.filter(y => y.t === 'ck').filter(({ x }) => { const i = (itens.get(x.a + ':' + x.id) || {}).i; if (!i || i.tipo !== 'ck' || i.st === 'fora' || i.semCorpo) return false; const P = this.ckPeds(x), a = i.p.peds;
     return (x.rev === i.p.rev || this.faltaPed(a, P) || this.faltaPed(P, a)) &amp;&amp; this.soma(this.conteudo(x)) !== i.p.h; }).map(({ x }) => x.a + ':' + x.id))]; },
+  ckResumo(d) { const peds = this.ckPeds(d); return { a: d.a, v: d.v, id: String(d.id), rev: d.rev, dia: String(d.dia || ''), turno: String(d.turno || ''), nome: String(d.nome || 'Checklist').slice(0, 80), status: String(d.status || ''), n: d.respostas.length, porId: String(d.concluidaPorId || d.criadoPorId || ''), h: this.soma(this.conteudo(d)), ...(peds.length ? { peds } : {}) }; },
   encaixaCk(V, k, d, i, r, quem, agora, cx) {
-    const resumo = d => { const peds = this.ckPeds(d); return { a: d.a, v: d.v, id: String(d.id), rev: d.rev, dia: String(d.dia || ''), turno: String(d.turno || ''), nome: String(d.nome || 'Checklist').slice(0, 80), status: String(d.status || ''), n: d.respostas.length, porId: String(d.concluidaPorId || d.criadoPorId || ''), h: this.soma(this.conteudo(d)), ...(peds.length ? { peds } : {}) }; };
+    const resumo = d => this.ckResumo(d);
     let p = resumo(d); const peds = p.peds,
       gd = cx.tudo ? cx.hora : Math.max(0, ...[d.pedidos, d.tempos].flatMap(L => Array.isArray(L) ? L : []).map(x => Date.parse(x &amp;&amp; (x.recebidoEm || x.em || x.criadoEm) || '') || 0));
     if (i &amp;&amp; i.st === 'fora' &amp;&amp; (i.limpo || cx.tudo &amp;&amp; !cx.volta) &amp;&amp; d.rev <= i.rev &amp;&amp; !(i.limpo &amp;&amp; this.faltaPed(i.peds, peds))) { if (i.limpo &amp;&amp; !cx.tudo) { V.por({ k, tipo: 'ck', p, gd, recebidoEm: agora, de: quem, st: 'gravado', em: i.em, por: i.por, porId: i.porId, ref: i.ref, ok: 1 }); V.corpo(k, d); } if (i.limpo) r.iguais++; else r.removidos++; return; }
     if (!i || i.st === 'fora') { V.por({ k, tipo: 'ck', p, gd, recebidoEm: agora, de: quem, st: 'pendente' }); V.corpo(k, d); r.novos++; return; }
     /* vale a maior versão e, na mesma, o arquivo juntado por último; o pedido que só o outro tem soma, em qualquer ordem de chegada. Na memória não há o corpo guardado: contam as identidades, e a transação acerta */
-    if (d.rev < i.p.rev &amp;&amp; i.semCorpo) { r.iguais++; return; }
-    const mesma = d.rev === i.p.rev, velho = d.rev < i.p.rev || mesma &amp;&amp; !i.semCorpo &amp;&amp; gd < (i.gd || 0), o = i.semCorpo ? null : V.corpoDe(k), doc = velho ? o &amp;&amp; this.ckSoma(o, d) : this.ckSoma(d, o), { semCorpo, ...j } = i;
-    p = doc ? resumo(doc) : { ...i.p }; if (!o &amp;&amp; !i.semCorpo) { const a = p.peds || [], b = ((velho ? peds : i.p.peds) || []).filter(x => !a.includes(x)); if (b.length) p.peds = [...a, ...b]; }
+    /* sem o corpo (o navegador apagou os dados), só a mesma versão ou maior o devolve; o pedido novo de uma anterior fica anotado e entra com ela */
+    if (d.rev < i.p.rev &amp;&amp; i.semCorpo) { const b = (peds || []).filter(x => !(i.p.peds || []).includes(x)); if (!b.length) { r.iguais++; return; } V.por({ ...this.semAutor(i), p: { ...i.p, peds: [...(i.p.peds || []), ...b] }, recebidoEm: agora, st: 'pendente', erros: null }); r.atualizados++; return; }
+    const mesma = d.rev === i.p.rev, velho = d.rev < i.p.rev || mesma &amp;&amp; !i.semCorpo &amp;&amp; gd < (i.gd || 0), o = i.semCorpo ? { rev: i.p.rev, pedidos: this.pedVolta(i.p.peds, d.lista) } : V.corpoDe(k), doc = velho ? o &amp;&amp; this.ckSoma(o, d) : this.ckSoma(d, o), { semCorpo, ...j } = i;
+    p = doc ? resumo(doc) : { ...i.p }; if (!o) { const a = p.peds || [], b = ((velho ? peds : i.p.peds) || []).filter(x => !a.includes(x)); if (b.length) p.peds = [...a, ...b]; }
     const mais = this.faltaPed(i.p.peds, p.peds);
     if (!mais &amp;&amp; (velho || mesma) &amp;&amp; p.h === i.p.h &amp;&amp; !i.semCorpo) { if (gd > (i.gd || 0) &amp;&amp; !velho) V.por({ ...i, gd }); r.iguais++; return; }
-    if (velho || mesma) { V.por({ ...(mais ? this.semAutor(j) : j), p, gd: velho ? i.gd : gd, ...(mais &amp;&amp; i.st === 'gravado' ? { recebidoEm: agora, st: 'pendente', erros: null } : {}) }); if (doc) V.corpo(k, doc); if (mais &amp;&amp; i.st === 'gravado') r.atualizados++; else r.iguais++; return; }
+    if (velho || mesma) { V.por({ ...(mais ? this.semAutor(j) : j), p, gd: velho ? i.gd : gd, ...(mais &amp;&amp; i.st === 'gravado' ? { recebidoEm: agora, st: 'pendente', erros: null } : i.semCorpo &amp;&amp; i.st === 'erro' ? { st: 'pendente', erros: null } : {}) }); if (doc) V.corpo(k, doc); if (mais &amp;&amp; i.st === 'gravado') r.atualizados++; else r.iguais++; return; }
     V.por({ ...this.semAutor(j), p, gd, recebidoEm: agora, de: quem, st: 'pendente', erros: null }); V.corpo(k, doc); r.atualizados++;
   },
   /* onde o mesmo registro ficou de lado, se antes veio fora do formato ou de versão mais nova */
@@ -52014,7 +52024,7 @@ const CIL_CX_MAX=60,CelCk={
   /* pedido de pergunta que não existe no checklist nunca entra na base: só ele não faz o gravado voltar a faltar */const temItem=(e,F)=>{const K=new Set((e.lista||[]).map(x=>x.chave?'#'+String(x.chave).slice(0,60):String(x.id)));return F.some(x=>K.has(x.split('|').slice(3).join('|')))};
   return C.confere('ck',i=>{const e=M.get(String(i.p.id));return e?e.rev>i.p.rev||e.rev===i.p.rev&amp;&amp;!cilPedFalta(e.e,i.p.peds||[]).length?{st:'gravado',ref:'Limpeza '+e.id}:Store.test||e.rev===i.p.rev&amp;&amp;!temItem(e.e,cilPedFalta(e.e,i.p.peds||[]))?null:{st:'falta'}:Store.test?null:{st:'fora'}})},
  async abrir(){const C=vacCelCaixa;App.tab='cil';if(App.cil)App.cil.sub='exec';render();if(!await C.pronto())toast(C.erro,1);this.confere();const T=C.pendentes('ck').sort((a,b)=>!!a.saiu-!!b.saiu||String(a.p.dia).localeCompare(String(b.p.dia))),F=[],ruim=[];
-  for(const i of T.slice(0,CIL_CX_MAX)){let d=null;try{d=await C.corpo(i.k)}catch(e){}if(!d){ruim.push([i.k,'erro',{erros:['O conteúdo deste checklist não está mais neste navegador. Abra de novo o arquivo em Importações › 07.']},i.p]);continue}const t=JSON.stringify(d);F.push({name:i.p.nome+' · '+cilData(i.p.dia),size:t.length,text:async()=>t,k:i.k,p:i.p,saiu:!!i.saiu})}
+  for(const i of T.slice(0,CIL_CX_MAX)){let d=null,leu=true;try{d=await C.corpo(i.k)}catch(e){leu=false}if(!d){ruim.push([i.k,'erro',{erros:['O conteúdo deste checklist não está mais neste navegador. Abra de novo o arquivo em Importações › 07.'],...(leu?{semCorpo:true}:{}),...(i.saiu?{saiu:true}:{})},i.p]);continue}const t=JSON.stringify(d);F.push({name:i.p.nome+' · '+cilData(i.p.dia),size:t.length,text:async()=>t,k:i.k,p:i.p,saiu:!!i.saiu})}
   if(ruim.length)C.marcarVarios(ruim);if(!F.length)return toast(ruim.length?'Abra de novo o arquivo destes checklists em Importações › 07.':'Nenhum checklist da caixa para importar.',ruim.length?1:0);
   await cilCelAbrir(F);const P=App.cil.celPrev;if(!P)return;P.caixa=T.length;/* o que já está na base em dia deixa de faltar; o que apagaram daqui pede a marca na prévia */const em=[];P.L.forEach((x,k)=>{if(!x.e||!F[k])return;x.saiu=F[k].saiu;const s=cilCelSit(x);if(this.naBase()&amp;&amp;(s.st==='igual'||s.st==='mais-velha'))em.push([F[k].k,'gravado',{erros:null,em:new Date().toISOString(),ref:'Limpeza '+x.e.id},F[k].p])});if(em.length)C.marcarVarios(em);/* o que não entra fica na caixa com o motivo */const er=P.L.map((x,k)=>x.erro&amp;&amp;!x.rep&amp;&amp;F[k]?[F[k].k,'erro',{erros:[x.erro]},F[k].p]:null).filter(Boolean);if(er.length)C.marcarVarios(er);render()}};
 /* proposta de modelos: aprovada de verdade quando cil.propostas da base a tem */
@@ -81430,70 +81440,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.5",
-      "sha256": "394acfb87060a3fb30b1707172a39b6bf72ca244b01dec24701949a488c064a9",
-      "bytes": 3321166
+      "sha256": "901f64a7eb2921dc1ef936bf62446ed93f64cd8675bab902aa3c82cea4c40a7b",
+      "bytes": 3323389
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.31",
-      "sha256": "1f6e0f83c92904bdaaeedf000943703fda61392cc16cd964fef3e19ecce210cf",
-      "bytes": 1476038
+      "sha256": "a42a289c5a51dfe49e9287672d37a977f3e274691733db343c39530141627a78",
+      "bytes": 1478261
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.11",
-      "sha256": "3ad34c7133350107a11de09badbb150ee3ba942ffef288113d8cb41fc8299e1c",
-      "bytes": 2098089
+      "sha256": "fcb1dfc3e6021e09810c13f279fb68a9fbcc1cbfe1276fe6b3d6923a417fb0c3",
+      "bytes": 2100312
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.9",
-      "sha256": "3ee4e963b8211e6d27688d5cdd70d5662a4f0517765f84883f0925bdb10101e1",
-      "bytes": 1271702
+      "sha256": "d929fa69793d3ce55cd3b14428ef60dc7d2799a476f3f10a046569b804aec9a2",
+      "bytes": 1273925
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.11",
-      "sha256": "7baa0badfe9f9f63d08b6399305127ed3730cd334fd74bdd40f4716041ff599a",
-      "bytes": 1204101
+      "sha256": "ba0a4e6e61d917745da4aa4b5c2a58cab326c3562bf99d25a368c4803b45ab88",
+      "bytes": 1206324
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.18",
-      "sha256": "ef548b84f321d6009cf58dda1a9692308e7a23e4d8f1fe63778dda245e72b74f",
-      "bytes": 1129319
+      "sha256": "9cd5c4fe0b2a33bb09e950da78b6a36495731201f5d5adc713c0a2cc8b3c0d7b",
+      "bytes": 1131542
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.13",
-      "sha256": "c78707deff7656882c846391ecde5a0c7747c206a3fc912bb19f094a7cf3ff5b",
-      "bytes": 2023720
+      "sha256": "0b428f1d600ac86ba69b9977faa8ef8802b8976a813b597b11191fa871fa25e8",
+      "bytes": 2026016
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "1489ebe053a9c8db9e011aaed697871d17fa15451b41174a89892935c23e03f0",
-      "bytes": 960086
+      "sha256": "32ad04b1a5ecf4b97ebcaa592ae9ccb8389b6b5317099bc1870f95f0c9229987",
+      "bytes": 962309
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.23",
-      "sha256": "46df3349f2f5ec62a29bda27bec94dd254b434af3272d6d677be6e1833d39603",
-      "bytes": 2171653
+      "sha256": "f93269ef5660008c8bcb501a2ef274a4f03f3a33a8383899db9fd0688e50f6b4",
+      "bytes": 2173876
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "6d811f183e7319ea196721e847a8f08111f0460b82da5cd02a950ca2a6d30c85",
+  "enginesSha256": "b51abce0da055dc7755810302cd4f6f913dcf817a341c4af1a52895f9bbd71b0",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
