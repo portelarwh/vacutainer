@@ -57,7 +57,7 @@ Vale a pena, mas ninguém ganha nada antes do uso.
 
 | ID | Estado | O que é e o que falta | Tam. |
 |---|---|---|---|
-| PARADA-UNICA | Depois do início do piloto | **O que é:** a parada lançada no Linha já entra no OEE e no Pareto da Produção, mas não no módulo Paradas, na ficha do equipamento, nas "Maiores paradas" da Reunião nem no cartão Paradas do celular, que só leem o Forms ou o lançamento à mão. A partir de uma data, o Paradas leria a Produção. **Cuidados:** a Produção publica 90 dias e o Paradas mostra 13 meses; a parada do celular não tem hora exata de início; a comparação "a ação funcionou?" depende hoje do Forms. **Falta:** DEC-FORMS. | G |
+| PARADA-UNICA | Pronta na 4.0.33, aguardando conferência | **O que é:** a partir de uma data, Paradas, Equipamentos, Linha 360°, Reunião e o cartão Paradas do celular leem as paradas da Produção. **Falta:** o responsável escolher a data (primeiro dia do teste na fábrica) em Administração › Parâmetros, e conferir com dado real. | G |
 | ACAO-EFICAZ | Ações da reunião | **O que é:** 30 dias depois de concluída, a ação mostra o antes e o depois e pede: funcionou ou não. A conta já existe em Paradas › Recorrência. | M |
 | REUNIAO-PAUTA | Ações da reunião | **O que é:** o sistema sugere até 5 itens do dia para a pauta (acidente ou QN, maior parada, turno abaixo da meta, ação vencida, NOK sem ação). | M |
 | CHK-PEDIDOS | Checklist e limpeza | **O que é:** NOK no celular pede ação ou OS na hora. A Linha 360° já lê o pedido; faltam o celular e o receptor. **Falta:** testar antes o checklist em celular real. | M |
@@ -85,7 +85,7 @@ DEC-FORMS e DEC-PILOTO já têm o sim; falta só a data e os nomes. As outras es
 
 | ID | Estado | O que é e recomendação do time |
 |---|---|---|
-| DEC-FORMS | Decidido em 26/12/2026: sim | **Falta:** a data de início e dizer se o Forms é usado hoje. **O que é:** a parada do Linha passa a ser a fonte do Paradas a partir de uma data. Hoje a regra registrada é o Forms. **Recomendação:** sim, na onda da manutenção. |
+| DEC-FORMS | Decidido em 26/12/2026: sim | **Falta:** a data de início (campo pronto na 4.0.33: Administração › Parâmetros) e dizer se o Forms é usado hoje. **O que é:** a parada lançada na Produção passa a ser a fonte do Paradas a partir de uma data. |
 | DEC-SIM-SCRAP | Aplicado; exemplo corrigido para 48% | **O que é:** o Simulador do plano já usa a performance real na família lançada pelo total do dia e sem scrap. O exemplo desta lista estava errado: 60% era boa ÷ meta. A performance real do mesmo caso é 48% (9.600 ÷ 20.000), o que dá 307% e faltam 1.242,9 h, e não 246% e 875,8 h. **Recomendação:** manter a performance real; é a mesma conta do dia lançado por hora. |
 | SIM-SEM-PERF | Falta o sim | **O que é:** no Simulador, família sem nenhuma produção nos 90 dias entra com 100% de performance e um aviso. **Recomendação:** pedir que a pessoa digite a performance, sem supor 100%. |
 | DEC-PILOTO | Decidido em 26/12/2026: 1 turno | **Falta:** o nome do turno e do líder. **O que é:** o menu de cada função: operador (celular: Operação, Checklist), líder (Lançamento, Pendências, Reunião; celular: Indicadores, Checklist), supervisor (Resultado, Reunião, Ações; celular: Indicadores). **Recomendação:** começar com 1 turno. |

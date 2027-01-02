@@ -72,6 +72,23 @@ Uso: [LEIAME](../CELULAR/LEIAME.md) › Datas. A barra é uma só (`window.VAC_D
 - **Limites.** Relógio adiantado não é percebido sem internet; atrasado em relação ao cadastro, avisa. Corrigir dia com mais de 60 dias sai por QR, arquivo ou backup completo. O PDF automático continua só nos últimos 7 dias.
 - **Teste.** `linha-datas` (M1 a M11, O1 a O3 e I); `linha-turno-extra` (7 dias); `imp-celular` (turno de 7 dias atrás na Produção).
 
+## PARADA-UNICA · Uma fonte só para as paradas, a partir de uma data · plataforma 4.0.33, Produção 3.3.8, Paradas 3.2.11, Administração 3.1.26, Equipamentos 3.12.14 e Linha 360° 3.22.16 (02/01/2027; em revisão)
+
+Autorização A9 do [plano de entregas](PLANO-ENTREGAS-2027.md): virada da fonte por data. Nenhuma fórmula de OEE, MTBF, MTTR, turno ou classificação mudou.
+
+- **Onde liga:** Administração › Parâmetros gerais › **Paradas vêm da Produção a partir de** (`parametros.paradasProducaoDe`, AAAA-MM-DD, campo aditivo). Vazio ou com data futura, tudo fica como antes.
+- **Regra:** cada dia tem uma fonte. Antes da data, o Paradas (Forms, MES e lançamento à mão). Da data em diante, as paradas publicadas pela Produção, pelo dia do turno. A conta é uma só, `vacParadaUnica` (comum/bases), usada por Paradas, Administração (Visão geral, Reunião diária e pacote do celular), Equipamentos, Linha 360° e fichas.
+- **Registro do Paradas da data em diante:** fica guardado e não conta. O topo do Paradas mostra quantos são e abre a lista. O lançamento à mão para esses dias é recusado, com a indicação de lançar na Produção. A importação do Forms deixa de ser cobrada.
+- **Noite da virada:** a parada da madrugada do dia da data pertence, na Produção, ao 3º turno do dia anterior; no Forms ela pode estar com a data da virada. Quando é a mesma (mesma máquina, até 10 min de diferença), conta uma vez, pelo registro do Paradas. Se a máquina parou na mesma hora em duas madrugadas seguidas, não dá para saber de qual é o registro: ele não conta e aparece na lista.
+- **Sem dado não é zero:** Produção ausente, ilegível ou de versão anterior, dia sem lançamento ou ainda não publicado aparecem como sem dado, com o motivo. O Forms não volta a valer em silêncio. Dia lançado e sem parada é zero.
+- **Sem hora:** a parada sem hora exata continua sem hora em todas as telas, e a ordem só aparece quando a Produção a tem pelo trecho.
+- **Janela:** com a data valendo, a Produção publica as paradas desde a data, até 13 meses; sem ela, os 90 dias de sempre. Depois de mudar a data, a Produção publica o período maior na próxima gravação dela.
+- **"A ação funcionou?":** quando o antes e o depois vêm de fontes diferentes, a comparação avisa, porque parte da diferença pode ser da troca da fonte.
+- **Campos aditivos nos exports, só com a data valendo:** Produção, `paradasEventos[].minExato` (minutos sem arredondar, quando diferem de `minutos`). Paradas, `paradaUnicaDe`, `eventos[].daProducao` e `eventosFora` (registros próprios que não contam, para quem lê acertar se a data mudar antes de o Paradas gravar de novo).
+- **Limites:** MTBF, pendências e recorrências publicados pelo Paradas se refazem quando alguém grava no Paradas; o Equipamentos mostra a hora do MTBF. Parada desfeita e confirmada de novo pelo líder é outra parada: a parte técnica anotada na antiga não passa para a nova. Cada parada da Produção vale uma ocorrência.
+
+Testes: `parada-unica` (gabarito feito à mão, três páginas na mesma pasta, todas as telas) e `parada-unica.test` (fonte por dia contra referência à parte, 400 sorteios).
+
 ## PAROU-AGORA · Paradas do operador: painel (4.0.24, Linha 3.2.0), confirmação do líder e entrada na Produção (4.0.25, Linha 3.3.0) · 01/01/2027
 
 O operador marca, o líder decide e a Produção grava. Passo a passo: [LEIAME](../CELULAR/LEIAME.md) › Paradas.
