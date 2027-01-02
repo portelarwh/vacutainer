@@ -187,6 +187,7 @@ Precisa do receptor 9 publicado e de celulares com convite ativo.
 
 - **Uma parte foi recusada:** a tela diz por quê e o que fazer. As outras entram, e a recusada continua na versão anterior.
 - **Não há atualizacao.json na pasta ADM:** o arquivo não subiu ou foi para outra pasta.
+- **A pessoa saiu da equipe:** com o cadastro novo, o celular dela para de baixar. Cancele também em **Acesso da equipe**, para cortar o envio.
 - **Sem o Drive:** em **Atualizar cadastro ou dia**, leia o QR da atualização ou abra o arquivo. No celular ADM, ele também publica no Drive.
 - O arquivo tem nomes da equipe. Deixe só na pasta `ADM`, sem mandar em grupo.
 

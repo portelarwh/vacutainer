@@ -75947,7 +75947,7 @@ window.VAC_DATA=(()=>{
   admOk(id){const a=metaAtual().adms;return Array.isArray(a)&amp;&amp;!!String(id||'').trim()&amp;&amp;a.map(String).includes(String(id).trim())},
   adm(){return ls.get('linha.gestao.adm')==='1'&amp;&amp;bkAtivo()&amp;&amp;(!ACE.chave()||ACE.adm())&amp;&amp;this.admOk(ls.get('linha.gestao.admId'))},
   /* automático só em quem usa a Gestão (abriu o módulo ou configurou o Drive dela); o celular só com backup não consulta o Drive à toa */
-  ve(k){return!!M[k]&amp;&amp;PERF.ve(k)},   /* LINHA-BAIXA-SOBRA: só conta o módulo que o perfil de quem usa o celular mostra hoje */
+  ve(k){return!!M[k]&amp;&amp;PERF.ve(k)&amp;&amp;!/fora|espera/.test(PERF.sit())},   /* LINHA-BAIXA-SOBRA: só conta o módulo que o perfil de quem usa o celular mostra hoje */
   usa(){const g=lerLS('linha.gestao.cfg',null);return this.ve('ges')&amp;&amp;(ls.get('linha.gestao.uso')==='1'||!!g&amp;&amp;g.origem!=='pagina')||this.ve('man')&amp;&amp;(!!lerLS('mm.tecId','')||!!lerLS('mm.tec',''))},   /* 2.28.0: o técnico usa (Equipe e Passagem de turno) */
   async post(o,tok,ms=30000){const c=this.cfg(),url=o.url||c.url,ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms);let j=null;
    try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:tok,...o,url:undefined}),redirect:'follow',cache:'no-store',signal:ctl.signal});j=await r.json()}
@@ -76106,7 +76106,7 @@ window.VAC_DATA=(()=>{
      linha.recado.equipe = {d: destino, tent: última tentativa (ms), dias: {[dia]: {rev,em,mt}}, ruins: {[dia]: {rev,em}}}. Falha não aparece na tela: fica o que já chegou, também com o Drive desligado.
      ruins = dia que o Drive tem e não deu para ler: os outros seguem, e ele é pedido de novo quando mudar ou depois de 1 h */
   KR:'linha.recado.equipe',rec:null,recEm:0,
-  soRec(){return!!M.op&amp;&amp;PERF.ve('op')&amp;&amp;!this.adm()&amp;&amp;!this.usa()&amp;&amp;!!(lerLS('mt.operadorId','')||lerLS('mt.operador',''))},soOp(){return this.soRec()&amp;&amp;this.cfg().ok},
+  soRec(){return!!M.op&amp;&amp;PERF.ve('op')&amp;&amp;!this.adm()&amp;&amp;!this.usa()&amp;&amp;!!(lerLS('mt.operadorId','')||lerLS('mt.operador',''))},soOp(){return this.soRec()&amp;&amp;this.cfg().ok&amp;&amp;PERF.sit()==='ok'},
   recLer(){const d=this.mdDest(),off=!this.cfg().ok,v=[lerLS(this.KR,null),this.rec].filter(x=>x&amp;&amp;(off||x.d===d)&amp;&amp;x.dias).sort((a,b)=>b.tent-a.tent)[0];return v||{d,tent:0,dias:{}}},   /* a da memória vale quando o navegador está cheio */
   recGravar(v){this.rec=v;try{localStorage.setItem(this.KR,JSON.stringify(v))}catch(e){}},
   /* os dias que a Operação lê: os dos Indicadores e, no celular só da Operação, os do recado, quando são os mais novos */
@@ -76124,6 +76124,7 @@ window.VAC_DATA=(()=>{
    catch(e){}finally{this.recBusca=false;if(mudou){this.recGravar(v);this.recEm++;window.dispatchEvent(new Event('vac-recado'))}}},
   async atualizar(){if(this.rodando)return this.rodando;
    this.rodando=(async()=>{const at=await ATU.rodar();   /* primeiro o que a plataforma publicou: o cadastro que chega diz quem é ADM */
+   const st=PERF.sit();if(st==='fora'||st==='espera')return{ok:false,novos:0,erro:st==='fora'?'Seu ID não está no cadastro da linha. Fale com o ADM':'O cadastro com o seu ID ainda não chegou. Fale com o ADM'};if(st==='vazio'&amp;&amp;!this.adm())return{ok:true,novos:0,publicados:0,lidos:0};
    const c=this.cfg(),adm=this.adm(),admId=String(ls.get('linha.gestao.admId')||'');/* de quem é esta rodada, até o fim */if(!c.ok&amp;&amp;!adm)return{ok:false,novos:0,erro:'Drive não configurado'};let r={ok:true,novos:0,publicados:0,lidos:0};
     try{this.outro='';if(adm){const b=bkCfg(),eq=await this.baixarEquipe(b.token);this.resumo=eq.existe;r.novos=eq.novos+await this.baixar(b.token,admId);if(this.outro)r.aviso=this.outro;if(!this.resumo)r.lidos=await this.agregar();ATU.acerta();r.publicados=await this.publicar(admId);if(this.mdRecusou)r.aviso=(r.aviso?r.aviso+' ':'')+ls.get('linha.modelos.recusa')}
      else if(c.ok){const eq=await this.baixarEquipe();this.resumo=eq.existe;r.novos=eq.novos;if(eq.novos)GES.marcar('drive');r.novos+=await this.baixar();if(eq.falha)throw eq.falha}if(r.novos||r.publicados||r.lidos)GES.marcar('drive')}
@@ -76144,7 +76145,7 @@ window.VAC_DATA=(()=>{
   est(){const s=lerLS(this.K,null),d=GD.mdDest();return s&amp;&amp;s.d===d&amp;&amp;s.vistos?{nao:{},...s}:{d,tent:0,em:'',ger:'',vistos:{},nao:{}}},
   grava(s){ls.set(this.K,JSON.stringify(s))},
   tok(nomes){const c=GD.cfg(),b=bkCfg();return bkAtivo()&amp;&amp;b.url===c.url?b.token:nomes?'':c.tok},
-  quer(k){const adm=GD.adm();return k==='cadastro'||k==='dia'?!!this.tok(true):k==='modelos'?adm||GD.ve('chk'):k==='mapa'?adm||GD.ve('cad')||GD.ve('man'):adm||GD.usa()},
+  quer(k){const adm=GD.adm(),s=PERF.sit();if(s==='fora'||k!=='cadastro'&amp;&amp;(s==='espera'||s==='vazio'&amp;&amp;!adm))return false;return k==='cadastro'||k==='dia'?!!this.tok(true):k==='modelos'?adm||GD.ve('chk'):k==='mapa'?adm||GD.ve('cad')||GD.ve('man'):adm||GD.usa()},
   tem(k){return k==='modelos'?!!MD.oficial():k==='mapa'?!!lerLS('linha.mapa',null):k==='cadastro'?!!metaAtual().geradoEm:k==='dia'?!!lerLS('linha.dia',null):true},
   data:(k,o)=>Date.parse(k==='cadastro'?o.meta&amp;&amp;o.meta.geradoEm:o.geradoEm)||0,
   async sha(t){try{return[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){return''}},
@@ -77397,6 +77398,10 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
   /* par (Paradas): só com a pessoa escolhida e ligado no perfil dela; cadastro anterior, sem o campo, não muda o menu. Parada aberta continua ao alcance de quem marcou e, para encerrar, de quem estiver com o celular */
   ve(m){const e=this.eu();if(m==='par')return PAR.marca()||!!PAR.outras().length;return!(e&amp;&amp;e.perfil)||e.perfil.celular[m]!==false},
   envia(){const e=this.eu();return!!(e&amp;&amp;e.perfil)&amp;&amp;e.perfil.celular.enviar===true},
+  /* GERAR-ATUALIZACAO · o que quem usa este celular pode baixar do Drive. 'fora': não está no cadastro (inativa), nada. 'espera': ativou o convite e o cadastro ainda não chegou, ou é de antes da
+     ativação e não traz a pessoa: só o cadastro. 'vazio': o perfil não tem nenhum módulo, só o cadastro, de onde vem o perfil corrigido. Sem pessoa definida ou sem lista de gente: 'ok', como antes */
+  sit(){const e=ACE.eu(),id=e?e.porId:ls.get('linha.eu').trim(),b=this.base();if(!id||!b.gente.length)return e&amp;&amp;!metaAtual().geradoEm?'espera':'ok';const u=this.eu(id);if(!u)return e&amp;&amp;!(Date.parse(b.geradoEm)>Date.parse(e.em))?'espera':'fora';
+   return!u.perfil||u.perfil.celular.par===true||this.MODS.some(k=>M[k]&amp;&amp;u.perfil.celular[k]!==false)?'ok':'vazio'},
   deve(){return!!this.gente().length&amp;&amp;!this.eu()&amp;&amp;ls.get('linha.eu.depois')!=='1'},
   visiveis(L=this.MODS){return L.filter(k=>M[k]&amp;&amp;this.ve(k))},
   /* o único módulo do perfil: abre direto uma vez por abertura do app (abrir() marca linha.aberto) */
@@ -78145,7 +78150,8 @@ function mapaPol(t){const v=(typeof t==='string'?t.trim().split(/\s+/):[]).map(q
    const le=async n=>{const x=await GD.post({acao:'ler',sub:'Gestao',nome:n,url:bkCfg().url},tok);return x?JSON.parse(x.conteudo):null};
    try{try{const o=await le('cadastro.json');if(!o)f='ausente';else if(o.a!=='linha-cadastro')f='ruim';else try{QR.aplicar(o)}catch(x){if(!/mais antigo/.test(x.message||''))f='ruim'}}catch(x){f=/sem conexão|demorou/.test(x.message||'')?'rede':'ruim'}
     if(f==='rede')return f;
-    this.assina();try{const o=await le('dia.json');if(o&amp;&amp;o.a==='linha-dia')QR.aplicar(o)}catch(x){}
+    this.assina();if(PERF.sit()!=='ok'){if(!f)this.est({carga:1});return f}   /* sem módulo ou ainda fora do cadastro: só o cadastro */
+    try{const o=await le('dia.json');if(o&amp;&amp;o.a==='linha-dia')QR.aplicar(o)}catch(x){}
     try{const I=await GD.indice();if(I){await GD.baixarMapa(I).catch(()=>{});await GD.baixarModelos(I).catch(()=>{})}}catch(x){}
     if(!f)this.est({carga:1});return f}finally{this.baixa=false}},
   /* o cadastro chegou depois da ativação: os registros passam a sair no nome do dono, se ninguém assinou ainda */

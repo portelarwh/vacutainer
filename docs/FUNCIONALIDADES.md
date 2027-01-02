@@ -123,12 +123,18 @@ O operador marca, o líder decide e a Produção grava. Passo a passo: [LEIAME](
 - **Mapa e modelos:** quem monta é a Linha 360°, aberta sem aparecer (`vacAppHost.celularLinha`, `vacPacotesCelular`). Quem não vê a Linha 360° gera sem essas duas partes.
 - **Chave:** os modelos vão assinados com a Chave dos modelos. O arquivo não leva chave nem endereço do Drive, mas leva nomes da equipe: só na pasta `ADM`.
 - **Publicar agora** (celular ADM com convite, Dados e envio): mostra o resultado por parte e "Continua a de <data>" no que foi recusado. Sem tocar, o receptor publica a cada 15 min.
-- **Os celulares** leem `Gestao/atualizacao.json` ao abrir, ao voltar para o app e de tempos em tempos (no máximo uma vez a cada 5 min) e baixam só a parte que mudou, conforme o perfil. Cadastro e dia vão para todo celular com a chave do convite ou o token, também o que só tem a Operação ou nenhum módulo: o cadastro traz o perfil. Sem nenhuma parte para ele, o celular nem pergunta. O mais novo vence; cortado, recusado ou sem rede, fica o que já estava.
+- **Os celulares** leem `Gestao/atualizacao.json` ao abrir, ao voltar para o app e de tempos em tempos (no máximo uma vez a cada 5 min) e baixam só a parte que mudou, conforme o perfil. Cadastro e dia vão para todo celular com a chave do convite ou o token, também o que só tem a Operação. Sem nenhuma parte para ele, o celular nem pergunta. O mais novo vence; cortado, recusado ou sem rede, fica o que já estava.
+- **Quem baixa o quê** (`PERF.sit`, vale também para o que já vinha de `Gestao/` e para a ativação do convite):
+  - Perfil sem nenhum módulo: só o índice e o cadastro, que traz o perfil corrigido.
+  - Pessoa fora do cadastro (inativa): nada, nem pedindo à mão. Volta com o cadastro pelo QR ou com convite novo.
+  - Ativou o convite e ainda não consta no cadastro publicado: só o cadastro, até constar.
+  - Chave cancelada ou token trocado: o receptor recusa. Com convite novo, volta.
+  - Para cortar também o checklist do turno e os envios de quem saiu, cancele o celular em Acesso da equipe.
 - **Sobre a versão › Dados do Drive:** de quando são os dados e o que não entrou.
 - **Plano B:** o mesmo arquivo, ou o QR dele, lido no celular. No ADM, também publica no Drive.
 - **Versões misturadas:** app antigo continua recebendo mapa, modelos e dias, mas não cadastro nem dia sozinho. Receptor antigo: nada quebra e Publicar agora pede o receptor 9.
 - **Só no celular:** `linha.atual`. Nenhum campo novo nas bases.
-- **Testes:** `gerar-atualizacao` (ponta a ponta com o receptor real em Node) e `gerar-atualizacao-pasta`.
+- **Testes:** `gerar-atualizacao` (ponta a ponta com o receptor real em Node), `gerar-atualizacao-pasta` e `gerar-atualizacao-perfil`.
 
 ## RECEPTOR-ACESSO · Drive: convite, chave por celular, senha, registros, junção e publicação · receptor v9 (01/01/2027; em revisão)
 
