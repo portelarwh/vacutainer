@@ -9,7 +9,7 @@ const CUSTO = { getFilesByName: 400, getFoldersByName: 400, getFiles: 600, getFo
 function novo(props = {}) {
   const guarda = { TOKEN: 'grava', TOKEN_LEITURA: 'le', PASTA_ID: 'x', ACESSO_ADM: 'A1', ...props }, R = receptor(guarda, { agora: T0 }); let n = 0;
   const ac = (acao, x, token) => R.post({ token, acao, aparelho: 'ap-1', ac: x }), ativa = c => certo(ac('acessoAtivar', { convite: c.id, codigo: c.codigo, senha: '7294', pedido: 'pedido-do-celular-' + String(++n).padStart(6, '0') })).chave;
-  R.ctx.prepararAcesso(); R.ctx.prepararJuncao(); const t = R.sim.registros.join(); R.props = guarda; R.adm = ativa({ id: /Convite: ([0-9a-f]{32})/.exec(t)[1], codigo: /Código: (\d{6})/.exec(t)[1] });
+  R.ctx.prepararAcesso(); R.ctx.prepararJuncao(); const t = guarda.ACESSO_CONVITE; R.props = guarda; R.adm = ativa({ id: /Convite: ([0-9a-f]{32})/.exec(t)[1], codigo: /Código: (\d{6})/.exec(t)[1] });
   R.celular = (porId, papel) => ativa(certo(ac('acessoConvidar', { porId, papel }, R.adm)).convite);
   R.manda = (acao, adm = {}, x = {}) => R.post({ token: R.adm, acao, aparelho: 'ap-1', enviadoEm: iso(R.sim.agora), adm, ...x });
   R.reg = (registros, token = 'grava') => R.post({ token, acao: 'regEnviar', aparelho: 'ap-2', reg: { registros } });
