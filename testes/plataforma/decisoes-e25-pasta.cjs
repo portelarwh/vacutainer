@@ -26,6 +26,7 @@ const partes = {
     await f.evaluate(() => Store.commit({ k: 'os', it: { id: 'OS-9002', equipamento: eqs()[0].codigo, titulo: 'OS fictícia nova', tipo: 'corretiva', status: 'aberta', criadaEm: new Date().toISOString(), apontamentos: [] } })); await quieto(f);
     await confere('D29 com alteração, grava', async () => { const r = await arq(p, EQ); assert.equal(r.rev, r0.rev + 1); assert.equal(r.exports.geradoEm.slice(0, 10), '2026-11-16'); });
     await f.evaluate(() => ir('config')); await f.click('#cSave'); await f.waitForFunction(r => Store.data.rev === r, r0.rev + 2, { timeout: 15000 }).catch(() => {}); await confere('D29 "Gravar agora" continua gravando', async () => assert.equal((await arq(p, EQ)).rev, r0.rev + 2));
+    await confere('D29 a falha de antes sai da tela quando a base foi lida e não há nada a gravar', async () => { await quieto(f); assert.equal(await f.evaluate(async () => { Store.lastErr = 'falha fictícia de antes'; await Store.save(); return Store.lastErr; }), ''); });
     await confere('D29 sem erro na página', () => assert.deepEqual(erros, []));
   }),
   d17: () => abrir('portal', 'Módulo Administração', async (f, p, erros) => {
