@@ -3,7 +3,8 @@
 //  3. quem não se sabe quem é, equipamento fora do cadastro e checklist de amanhã ficam para a pessoa;  4. fora do formato aparece com o motivo;
 //  5. pasta que demora 5 s: nada é gravado antes de ela confirmar, a pessoa troca na espera e quem assina é quem clicou;  6. leitura negada no meio: nada é dito gravado;
 //  7. dois toques no Gravar valem um;  8. duas estações com versões diferentes do mesmo registro ao mesmo tempo: fica a mais nova e a mais antiga não é dita gravada;
-//  9. a outra estação lançou à mão outro valor no mesmo turno, na hora: fica o dela, e o turno pede a pessoa;  10. a página lê a base antes de a caixa abrir: a caixa se acerta sozinha.
+//  9. a outra estação lançou à mão outro valor no mesmo turno, na hora: fica o dela, e o turno pede a pessoa;  10. a página lê a base antes de a caixa abrir: a caixa se acerta sozinha;
+//  11. o aviso de uma página recarregada não chegou: a próxima que abre faz as outras se acertarem.
 const assert = require('assert/strict');
 require('./caixa-tudo-base.cjs')(['A', 'B'], async ({ E, A, bloco, disco, poe, religa, vai, imp, abrir, limpa, guarda, conferir, sim, fase, tabela, motivos, turnos, os, chk, F, G, dia, NOMES }) => {
   const B = E[1], so = (T, o) => ({ ...T, mt: [], mm: [], rt: [], checklists: [], paradas: [], decisoes: [], ...o }), notas = f => f.evaluate(() => (document.querySelector('#icLoteNotas')?.innerText || '').replace(/\s+/g, ' ')), cp = x => JSON.parse(JSON.stringify(x)), txt = f => f.locator('#icLote').innerText().then(t => t.replace(/\s+/g, ' '));
@@ -70,5 +71,10 @@ require('./caixa-tudo-base.cjs')(['A', 'B'], async ({ E, A, bloco, disco, poe, r
     /* a marca da caixa não chegou a ser feita, e a página abre com o IndexedDB da caixa mais lento que a base */
     await f.evaluate(() => vacCelCaixa.marcarVarios(vacCelCaixa.lista().map(i => [i.k, 'pendente', {}]))); await A.p.addInitScript(() => { const o = IDBFactory.prototype.open; IDBFactory.prototype.open = function (n, ...x) { const r = o.call(this, n, ...x); if (/vacCelCaixa/.test(n)) Object.defineProperty(r, 'onsuccess', { set: h => r.addEventListener('success', e => setTimeout(() => h.call(r, e), 2500)) }); return r; }; });
     await A.p.reload(); await religa(A.p); for (const [r, t] of [['oee?tab=launch', ['pa']], ['equip', ['mm', 'rt']], ['linha?tab=cil', ['ck']]]) { const g = await vai(A, r, NOMES[r.split('?')[0]]); await g.evaluate(() => vacCelCaixa.pronto()); await A.p.waitForTimeout(1500); assert.deepEqual(await g.evaluate(t => vacCelCaixa.lista().filter(i => t.includes(i.tipo) && i.st !== 'gravado').map(i => i.k), t), [], r); }
+  });
+  await bloco('11', 'a página marcou gravado e foi recarregada antes de avisar: Importações fica sabendo quando a próxima abre', async () => {
+    await A.p.reload(); await religa(A.p); const f = await imp(A); await limpa(f); await abrir(f, so(dia(G.dias[6], 'e17w-'), { rt: dia(G.dias[6], 'e17w-').rt })); const st = () => f.evaluate(() => vacCelCaixa.lista('rt').map(i => i.st).join());
+    assert.equal(await st(), 'pendente,pendente'); await A.p.evaluate(async () => { const W = await vacAppHost.pagina('equip'); await W.eval(`(async()=>{await vacCelCaixa.pronto();vacCelCaixa.bc.close();vacCelCaixa.bc=null;await vacCelCaixa.marcarVarios(vacCelCaixa.lista('rt').map(i=>[i.k,'gravado',{}]))})()`); });
+    assert.equal(await st(), 'pendente,pendente', 'sem o aviso, a memória daqui é a antiga'); await A.p.evaluate(async () => { const W = await vacAppHost.pagina('linha'); await W.eval('vacCelCaixa.pronto()'); }); await f.waitForFunction(() => vacCelCaixa.lista('rt').every(i => i.st === 'gravado'), null, { timeout: 5000 });
   });
 });

@@ -2512,7 +2512,7 @@ const vacCelCaixa = {
   mem() {
     const n = this.banco(); let m = this._m[n];
     if (!m) { m = this._m[n] = { n, chave: this.chave(), est: 'lendo', erro: '', itens: new Map(), avisos: new Map(), meta: {}, conf: new Map(), confA: new Map(), toca: new Map(), ops: 0, fila: Promise.resolve(), db: null, le: null };
-      this.canal(); m.le = this.carrega(m).catch(e => this.negou(m, e)); }
+      this.canal(); m.le = this.carrega(m).then(() => this.conta(m, null, true), e => this.negou(m, e)); }
     return m;
   },
   /* lendo | ok | negado (o navegador não deixou usar) | apagada (os dados do site foram apagados com a página aberta) */
@@ -2646,9 +2646,10 @@ const vacCelCaixa = {
   async confereBanco(m) { if (m.est !== 'ok') return; const M = await this.tx(m, 'readonly', (S, pede) => pede([S.m.get('caixa')], M => M)); if (!M || M.nasc !== m.meta.nasc) { if (!m.conf.size) { await this.carrega(m); return null; } m.est = 'apagada'; this.muda('apagada'); return null; } return M; },
   /* ---- outras abas e páginas ---- */
   canal() { if (this._ligado) return; this._ligado = true; if (typeof addEventListener !== 'function' || typeof document === 'undefined') return;
-    try { this.bc = new BroadcastChannel('vac-cel-caixa'); this.bc.onmessage = e => { const d = e.data || {}; if (d.eu !== this._eu &amp;&amp; this._m[d.n]) this.rele(this._m[d.n], d.K).catch(() => { }); }; } catch (e) { }
+    try { this.bc = new BroadcastChannel('vac-cel-caixa'); this.bc.onmessage = e => { const d = e.data || {}, m = this._m[d.n]; if (d.eu !== this._eu &amp;&amp; m) (d.abriu ? m.le.then(() => m.est === 'ok' &amp;&amp; this.atualiza(m)) : this.rele(m, d.K)).catch(() => { }); }; } catch (e) { }
     addEventListener('focus', () => { const m = this._m[this.banco()]; if (m &amp;&amp; m.est === 'ok') this.atualiza(m).catch(() => { }); }); },
-  conta(m, K) { try { if (this.bc) this.bc.postMessage({ eu: this._eu, n: m.n, K }); } catch (e) { } },
+  /* abriu: a página recarregada no meio pode ter guardado e não avisado; quem já estava aberto confere a versão e só relê se mudou */
+  conta(m, K, abriu) { try { if (this.bc) this.bc.postMessage({ eu: this._eu, n: m.n, K, ...(abriu ? { abriu } : {}) }); } catch (e) { } },
   async rele(m, K) { await m.le; if (m.est !== 'ok') return;
     const r = await this.tx(m, 'readonly', (S, pede) => pede([S.a.getAll(), S.m.get('caixa'), ...(K ? K.map(k => S.i.get(k)) : [S.i.getAll()])], (A, M, ...R) => ({ A, M, R })));
     if (!r.M || r.M.nasc !== m.meta.nasc) return this.confereBanco(m);
@@ -81670,70 +81671,70 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "oee",
       "path": "Plataforma.html#motor/oee",
       "version": "3.3.6",
-      "sha256": "d68d331bc8f76df38a330b128aa2a0c2c63e7a258f6dce7babc5d7af069d9dcb",
-      "bytes": 3334005
+      "sha256": "9244d358d3a12697211adfa706d488ab3997d43b8cfeeb41bb4b43d755517c88",
+      "bytes": 3334276
     },
     {
       "id": "perdas",
       "path": "Plataforma.html#motor/perdas",
       "version": "3.1.31",
-      "sha256": "ba73f8661e8989917169a6ac337d498186ad7e1d86c001a9b329cdb7179305af",
-      "bytes": 1480102
+      "sha256": "433e3ae7c6030dce679c179c0f78922fa9b54ffeb7a7b70eec74c32ba8f4d367",
+      "bytes": 1480373
     },
     {
       "id": "gel",
       "path": "Plataforma.html#motor/gel",
       "version": "3.1.11",
-      "sha256": "36629adac01075f74ee3d018230785d375273ffdacb5bfc07a576ab5b547737e",
-      "bytes": 2102153
+      "sha256": "eb3cb5dd97349aa64d6b59e10c03f98b142d802018de322475ccda57464a83dd",
+      "bytes": 2102424
     },
     {
       "id": "paradas",
       "path": "Plataforma.html#motor/paradas",
       "version": "3.2.9",
-      "sha256": "8861a338746d44679c0169a5082fe64ab716a138a0c139c9a5dacdb83c457c5a",
-      "bytes": 1275766
+      "sha256": "4d7b9d0e5e35482fa1b802d7aec2e7f6b6d01683bf9f64e13f26133748780e08",
+      "bytes": 1276037
     },
     {
       "id": "equip",
       "path": "Plataforma.html#motor/equip",
       "version": "3.12.12",
-      "sha256": "b980c44f6e92763fcd6eab67854d5bb38bc213e71f5ae81892dfe31d94121f8c",
-      "bytes": 1210259
+      "sha256": "fdd5b68d132b5e3062188a5888f7e9812286fb225951247d5cddf055c5b8a323",
+      "bytes": 1210530
     },
     {
       "id": "inic",
       "path": "Plataforma.html#motor/inic",
       "version": "3.0.18",
-      "sha256": "8115366df18c621faf36f3d0523c399cb475d6335059dc8c65f687154798f5de",
-      "bytes": 1133383
+      "sha256": "59eea305a7a7c50cef5330f841940457bf367f5f1ca9e8ea00035667158aa757",
+      "bytes": 1133654
     },
     {
       "id": "linha",
       "path": "Plataforma.html#motor/linha",
       "version": "3.22.14",
-      "sha256": "028d4d29fc5fcde7bbd9f8417ddb96102058855a31de59360ceddeaf97d116b0",
-      "bytes": 2030726
+      "sha256": "6045a0d64334345a6eb6928ec4e4a292264dd43c3cb5c8e51a47286d1555b375",
+      "bytes": 2030997
     },
     {
       "id": "projetos",
       "path": "Plataforma.html#motor/projetos",
       "version": "3.0.0",
-      "sha256": "9bcf3346c26806d0c1f215c301f3dff1084ceef54b5b894cd803061ce4928c28",
-      "bytes": 964150
+      "sha256": "78672c2eecd7a7986b12b33518dfddd3527b248897e9ecf81dee71f6b9e41624",
+      "bytes": 964421
     },
     {
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.24",
-      "sha256": "8ea2bd1605bcae2960dfe5eef44ab23f28e62b335e0fffdb8d0e40caa4fe88b7",
-      "bytes": 2189144
+      "sha256": "dd0a6a2cd9175bd6120d9d1f8acdc436da69723ca3a9825567cf42aa0b6f4d69",
+      "bytes": 2189415
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "3de7b4d88b91c32026a537ecacff2fc0cac20e87fb30d459b2bc8821d96d037c",
+  "enginesSha256": "3ab7193086c83a513066ff301b9257509b8b06745f666816ff3af0f2ba2814c1",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
