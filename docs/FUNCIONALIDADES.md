@@ -72,7 +72,7 @@ Uso: [LEIAME](../CELULAR/LEIAME.md) › Datas. A barra é uma só (`window.VAC_D
 - **Limites.** Relógio adiantado não é percebido sem internet; atrasado em relação ao cadastro, avisa. Corrigir dia com mais de 60 dias sai por QR, arquivo ou backup completo. O PDF automático continua só nos últimos 7 dias.
 - **Teste.** `linha-datas` (M1 a M11, O1 a O3 e I); `linha-turno-extra` (7 dias); `imp-celular` (turno de 7 dias atrás na Produção).
 
-## PARADA-UNICA · Uma fonte só para as paradas, a partir de uma data · plataforma 4.0.33, Produção 3.3.8, Paradas 3.2.11, Administração 3.1.26, Equipamentos 3.12.14 e Linha 360° 3.22.16 (02/01/2027; em revisão)
+## PARADA-UNICA · Uma fonte só para as paradas, a partir de uma data · plataforma 4.0.36, Produção 3.3.8, Paradas 3.2.11, Administração 3.1.26, Equipamentos 3.12.14 e Linha 360° 3.22.16 (02/01/2027; em revisão)
 
 Autorização A9 do [plano de entregas](PLANO-ENTREGAS-2027.md): virada da fonte por data. Nenhuma fórmula de OEE, MTBF, MTTR, turno ou classificação mudou.
 

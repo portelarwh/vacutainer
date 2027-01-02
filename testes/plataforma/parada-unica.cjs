@@ -98,7 +98,7 @@ duas('oee?tab=launch', 'Módulo Produção', async (A, B, C) => {
   await A.p.goto('about:blank'); // ninguém mais grava a Produção
   for (const [nome, muda] of [['ausente', async () => C.p.evaluate(() => fixtureDir.removeEntry('oee-vacutainer-base.json'))], ['de versão anterior', async () => grava(C, 'oee-vacutainer-base.json', { ...base, exports: { ...base.exports, exportsVersion: 0 } })]]) {
     await muda(); t = await resto(); telas('7 Produção ' + nome, t, E.semProd); confere('7 Produção ' + nome + ' · motivo na Reunião', t.adm.reu[3].motivo, 'desde 18/11/2026 as paradas vêm da Produção, que não foi lida');
-    p = await paradas(); confere('7 Produção ' + nome + ' · Paradas não volta ao Forms', p.min, [40, 15, 0, 0, 0]); confere('7 Produção ' + nome + ' · aviso', [p.pend.filter(x => /sem dado/.test(x)).length, p.pil], [1, ['Desde 18/11/2026: sem dado, a Produção não foi lida']]); }
+    p = await paradas(); confere('7 Produção ' + nome + ' · Paradas não volta ao Forms', p.min, [40, 15, 0, 0, 0]); confere('7 Produção ' + nome + ' · os registros daqui de 18/11 em diante aparecem no aviso com a quantidade', p.pend.filter(x => /não contam/.test(x)).map(x => +/^\d+/.exec(x)[0]), [3]); confere('7 Produção ' + nome + ' · aviso', [p.pend.filter(x => /sem dado/.test(x)).length, p.pil], [1, ['Desde 18/11/2026: sem dado, a Produção não foi lida']]); }
   for (const X of [B, C]) assert.deepEqual(X.erros, []);
   if (falhas.length) { console.log(falhas.length + ' FALHA(S)'); process.exitCode = 1; } else console.log('parada única: ok');
 }, ['A', 'B', 'C'], { hora: '2026-11-20T21:00:00Z', bases }).catch(e => { console.error(e); process.exit(1); });
