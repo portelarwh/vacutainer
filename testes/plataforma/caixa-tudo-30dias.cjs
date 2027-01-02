@@ -1,0 +1,21 @@
+// Entrega 17 · RECEBER: "Gravar tudo de uma vez" com 30 dias cheios, no modo normal com pasta fictícia. Dados fictícios.
+//  1. outra pessoa entra enquanto a Produção grava os turnos: o que entrou tem quem mandou, o resto espera;  2. o lote inteiro: a conta fecha, a pasta tem o que a tela disse e nada dobra.
+const assert = require('assert/strict'), cheio = require('./caixa-dados.cjs');
+require('./caixa-tudo-base.cjs')(['A', 'B'], async ({ A, bloco, disco, religa, imp, abrir, limpa, conferir, sim, tabela, motivos, C }) => {
+  const T = cheio(C, { ate: '2026-11-14', dias: 30, paradas: 80, atend: 60, rotinas: 7, checklists: 0, pre: 'e30-' }); T.mt.forEach(m => { m.p = []; }); const n = T.mt.length + T.paradas.length + T.mm.length + T.rt.length, f = await imp(A), M = {};
+  const soma = (R, k) => Object.values(R).reduce((s, r) => s + (r[k] || 0), 0), entra = id => A.p.evaluate(id => { const x = 'vac.app.' + vacAppHost.scope + '.'; localStorage.setItem(x + 'vac.userId', id); localStorage.setItem(x + 'vac.user', 'Pessoa ' + id); localStorage.setItem(x + 'vac.sessao', JSON.stringify({ id, ate: Date.now() + 3600000 })); for (const q of document.querySelectorAll('iframe')) try { q.contentWindow.dispatchEvent(new StorageEvent('storage', { key: 'vac.sessao' })); } catch (e) { } }, id);
+  const naBase = async () => { const D = await disco('oee'), E = await disco('equip'), t = D.productionDays.flatMap(d => d.shifts).filter(s => s.celular && /^e30-/.test(s.celular.id)).map(s => s.celular.id), o = E.os.filter(o => /^celular:e30-/.test(o.origem?.ref)).map(o => o.origem.ref), r = (E.rotinas || []).filter(r => /^e30-/.test(r.id)).map(r => r.id), q = (E.rapidos || []).filter(r => /^e30-/.test(r.id)).map(r => r.id), p = (D.paradasCel || []).map(p => p.id); for (const L of [t, o, r, q, p]) assert.equal(new Set(L).size, L.length, 'nada dobra'); return { t, o, r, q, p, D, E }; };
+  await limpa(f); await abrir(f, T);
+
+  await bloco('1', 'outra pessoa entra no meio dos turnos: nada entra com a pessoa errada', async () => {
+    await conferir(f); await f.click('#icLoteSim'); await f.waitForFunction(() => /Produção: [1-9]\d* de/.test(ImpLote.diz), null, { timeout: 60000, polling: 5 }); await entra('9089'); await A.p.waitForTimeout(12000); const g = await imp(A); await g.waitForSelector('#icLoteParou, #icLoteTab', { timeout: 20000 }); await g.waitForFunction(() => !ImpLote.anda(), null, { timeout: 120000 }); await A.p.waitForTimeout(3000);
+    const B = await naBase(); M.trocou = B.t.length; assert.ok(B.t.length < T.mt.length, 'parou no meio: ' + B.t.length); assert.equal(B.o.length + B.r.length + B.q.length, 0, 'as outras páginas nem começaram'); const L = B.D.auditLog.filter(a => /\[Meu Turno e30-/.test((a.origin || '') + (a.reason || ''))); assert.ok(L.every(a => a.userId === '9099'), 'só com quem mandou gravar: ' + JSON.stringify([...new Set(L.map(a => a.userId))])); await entra('9099'); await A.p.reload(); await religa(A.p);
+  });
+
+  await bloco('2', 'o lote inteiro: a conta fecha, a pasta tem o que a tela disse, e de novo não dobra', async () => {
+    const g = await imp(A), B0 = await naBase(); let t = Date.now(); const R = await conferir(g); M.conferir = Date.now() - t; await g.evaluate(() => { window.__l = []; new PerformanceObserver(l => l.getEntries().forEach(e => __l.push(Math.round(e.duration)))).observe({ entryTypes: ['longtask'] }); }); assert.equal(soma(R, 'Vai gravar') + soma(R, 'Já estavam') + soma(R, 'Precisam de você'), n, JSON.stringify(R));
+    t = Date.now(); const F = await sim(g); M.gravar = Date.now() - t; M.preso = await g.evaluate(() => Math.max(0, ...__l)); assert.equal(soma(F, 'Não entraram'), 0, JSON.stringify([F, await motivos(g)])); assert.equal(soma(F, 'Gravados') + soma(F, 'Já estavam') + soma(F, 'Precisam de você'), n, JSON.stringify(F));
+    const B = await naBase(), novo = k => B[k].length - B0[k].length; assert.equal(F.equip.Gravados, novo('o') + novo('r') + novo('q'), JSON.stringify(F)); assert.equal(F.oee.Gravados, novo('t') + novo('p'), JSON.stringify([F, novo('t'), novo('p')])); assert.ok(F.oee.Gravados > 1000 && F.equip.Gravados > 1000, JSON.stringify(F));
+    const R2 = await conferir(g); assert.equal(soma(R2, 'Vai gravar'), 0, JSON.stringify(R2)); console.log('medida', n, 'itens', JSON.stringify(M), JSON.stringify(F), JSON.stringify(await motivos(g)));
+  });
+});

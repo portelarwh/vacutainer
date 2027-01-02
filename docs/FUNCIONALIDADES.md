@@ -105,18 +105,28 @@ A caixa recebe num lugar só turnos, paradas do painel, atendimentos, rotinas, c
 | `await guarda(P)` | Caminho das telas. Só termina com tudo guardado; se falha, nada entrou. `receber(P)` responde na hora, mas só vale depois de `await r.gravou`. |
 | `lista(tipo)`, `pendentes(tipo)`, `item(k)` | Cópias, da memória. Tipos: `mt`, `pa`, `mm`, `rt`, `ck`, `md`, `cd`, `x`. |
 | `await corpo(k)` | Documento inteiro do checklist. O item traz só o resumo. |
-| `situacao(i)` | `gravar`, `validar`, `espera`, `problema`, `conferir`, `gravado`, `superado` (a base tem versão mais nova), `nada` ou `x`. **"Gravar tudo que está certo" usa só `gravar`.** `conferir` (estava na base e saiu) é sempre escolha de uma pessoa. |
+| `situacao(i)` | `gravar`, `validar`, `espera`, `problema`, `conferir`, `gravado`, `superado` (a base tem versão mais nova), `nada` ou `x`. Não sabe da base: também dá `gravar` quando a página tem uma pergunta pendente. **Quem grava de uma vez filtra por `naCaixa()` da página (`vacCelDona`).** `conferir` (estava na base e saiu) é sempre escolha de uma pessoa. |
 | `painel()`, `proximo(aqui)`, `DONAS` | Contagem por tipo e ordem das páginas donas. |
 | `marcarVarios([[k, st, extra, p]])` | Uma gravação para muitos. Com `p`, o pacote usado, um registro mais novo que chegou no meio continua pendente. |
 | `confere(tipo, na)` | A página dona diz se o item está na base. Só responde "não está" com a pasta confirmada. É o que marca gravado. |
 | `aoMudar(f)` | Avisa quem desenha; devolve a função que desliga. |
 
-- **Quem grava:** `CelImp` e `ParCel` (Produção), `EqImp` (Equipamentos), `CelCk` e `ModProp` (Linha 360°) e `CadPasso1` (Administração). A entrega 17 chama esses caminhos; não grava base de outra página (contrato 1).
+- **Quem grava:** `CelImp` e `ParCel` (Produção), `EqImp` (Equipamentos), `CelCk` e `ModProp` (Linha 360°) e `CadPasso1` (Administração). O **Gravar tudo de uma vez** chama esses caminhos; não grava base de outra página (contrato 1).
+- **Gravar tudo de uma vez (RECEBER, entrega 17, plataforma 4.0.31, 02/01/2027):** um botão em Importações › 07. Confere, mostra o resumo por página e só grava com o sim da pessoa.
+  - **Como funciona:** a Administração abre a página dona em segundo plano (`vacAppHost.pagina(id)`). A página relê a pasta, separa e grava (`vacCelDona.resumo()` e `gravar(quem)`, em comum/interface). Cada motor se apresenta com `vacCelDona.liga({...})`.
+  - **Precisam de você:** nada disto entra sozinho: duas versões ou pergunta pendente, pessoa sem código, fora do cadastro ou que o celular não disse, equipamento fora do cadastro (também o de uma ação da rotina), parada sem resposta do líder, aviso do cadastro, turno fechado, item que não está mais na base, dois celulares no mesmo turno (as paradas dele esperam), data no futuro, turno aberto no celular, parada com relógio errado ou com minutos fora do turno, OS com aviso, checklist com resposta divergente, hora que não bate, relógio errado ou turno e pergunta fora do cadastro, registro fora do formato, e tudo o que a Produção recusaria (ela ensaia o turno antes, sem gravar). Aviso que só explica a conta, como minutos de pausa, não segura a parada. Cada grupo mostra o motivo e o próximo passo. Propostas de modelos e de cadastro continuam com aprovação própria.
+  - **Só informa:** uma lista diz o que entra diferente ou fica de fora sem pedir decisão: ação com 0 min, parada de menos de 1 minuto ou toda na pausa, parada que o operador apagou, checklist ainda em andamento e registro com versão mais nova na base.
+  - **Versão mais nova na base:** a do celular não entra e conta em "Já estavam", nunca em "Gravados". Vale também se a outra estação gravar a mais nova no meio.
+  - **Já estava** só conta com a base lida na pasta. Página que não abre aparece como não conferida, com os itens dela.
+  - **Gravado** só conta depois que a pasta confirma. Falha em uma página não para as outras. Gravar de novo continua de onde parou, sem dobrar.
+  - **Pessoa e permissão:** quem apertou Gravar assina, na base e na caixa, também se outra pessoa entrar enquanto a pasta responde. As duas são conferidas antes de cada item ou fatia; o cadastro é relido antes de cada página. Se mudarem no meio, o resto não entra.
+  - **Parou no meio (F5 ou aba fechada):** a tela avisa. Duas abas da mesma estação não gravam juntas.
+  - **Duas estações:** o turno já gravado pela outra não entra de novo. Se ela gravou dados diferentes, o turno fica na caixa com o motivo.
 - **Muitos de uma vez:** `EqImp.emLote` grava em fatias curtas, com uma cópia da fila e uma marca na caixa por fatia. Serve de modelo.
 - **Quem assina (AUTOR-ESPERA):** quem clicou, na base e na caixa. Se a pessoa muda entre duas fatias, a gravação para: o que entrou fica com quem clicou, o resto continua na caixa e a tela diz quantos. Quem espera a pasta antes de marcar passa a pessoa do clique em `gravado(k, ok, erros, ref, p, eu)`. Trazer de volta também confere a pessoa antes de a caixa guardar.
 - **Não mudou:** fórmulas, bases, exports e o que o celular envia.
 - **Medida:** 30 dias cheios (90 turnos, 1.800 atendimentos, 210 rotinas e 2.400 paradas; 4,2 MB), na máquina de teste com pasta: receber 1,0 a 1,6 s, com a tela presa no máximo 0,45 s; gravar os 90 turnos 1,4 a 1,9 s, com a tela presa até 0,8 s; criar 1.350 OS 1,1 a 2,4 s, presa até 0,3 s. Computador da fábrica não medido.
-- **Testes:** `caixa-nucleo` (guarda, duas abas, cheio, negado, apagado, passagem interrompida, ordem), `caixa-unica` (modo normal com pasta), `caixa-revisao` (duas estações) e `autor-na-espera equip-caixa` (troca de pessoa no meio do lote).
+- **Testes:** `caixa-nucleo` (guarda, duas abas, cheio, negado, apagado, passagem interrompida, ordem), `caixa-unica` (modo normal com pasta), `caixa-revisao` (duas estações) e `autor-na-espera equip-caixa` (troca de pessoa no meio do lote), e `caixa-tudo`, `caixa-tudo-duas`, `caixa-tudo-cuidado`, `caixa-tudo-regras` e `caixa-tudo-30dias` (gravar de uma vez: uma e duas estações, o que pede a pessoa, as regras da 4.0.30 com a pasta a 5 s e 30 dias cheios). 30 dias, 4.500 itens, na máquina de teste: conferir 2,3 a 2,4 s e gravar 11 a 15 s, com a tela presa até 0,9 s.
 
 ## LINHA-DATAS · Linha: uma barra de data na Manutenção, na Operação e nos Indicadores (01/01/2027; em revisão)
 
