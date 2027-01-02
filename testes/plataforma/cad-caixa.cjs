@@ -45,8 +45,8 @@ const ok = m => console.log('ok ' + m);
     assert.deepEqual(await guardadas(A), nomes().sort());
     const lido = await adm.evaluate(async ([id, n]) => { const b = await vacCelArq.ler(id, n); return [...new Uint8Array(await b.arrayBuffer())]; }, [A, nomes()[0]]);
     assert.ok(Buffer.from(lido).equals(jpg), 'a foto guardada é a mesma');
-    const ls = await adm.evaluate(() => localStorage.getItem(vacCelCaixa.chave()));
-    assert.doesNotMatch(ls, /base64|blob|\/9j\//, 'nada de foto no localStorage');
+    const ls = await adm.evaluate(() => JSON.stringify([vacCelCaixa.ler(), ...Object.keys(localStorage).filter(k => /celCaixa/.test(k)).map(k => localStorage.getItem(k))])); assert.ok(ls.includes(A));
+    assert.doesNotMatch(ls, /base64|blob|\/9j\//, 'nada de foto na caixa nem no localStorage');
     assert.equal(await adm.evaluate(() => JSON.stringify(Store.data)), base, 'a leitura não grava a base');
     assert.ok((await adm.evaluate(async () => (await indexedDB.databases()).map(d => d.name))).some(n => n.endsWith('vacCelArq.demo')), 'a demonstração usa outro banco de fotos');
     ok('C1 um item de cadastro pendente com 3 fotos (faltam 0); fotos só no IndexedDB');
@@ -149,6 +149,8 @@ const ok = m => console.log('ok ' + m);
       assert.match(await abrir([arqJson({ ...prop(J, nomes()), baseMapa: 'mapa-2' })]), /já está na caixa com outro conteúdo/);
       assert.equal(await adm.evaluate(() => localStorage.getItem(vacCelCaixa.chave())), antesJ, 'o item ' + st + ' não mudou');
     }
+    // a Linha 360° grava a aprovação noutra aba enquanto o passo 1 anota um aviso: o aviso entra e a situação gravada fica
+    assert.deepEqual(await adm.evaluate(async ([k, id]) => { const C = vacCelCaixa; await C.marcar(k, 'pendente'); await C.tx(C.mem(), 'readwrite', (S, pede) => pede([S.i.get(k)], x => { S.i.put({ ...x, i: { ...x.i, st: 'gravado', ref: 'Linha 360°' } }); })); CadPasso1.ocupado({ codigo: 'EQ99', item: { propostaCel: { id } } }); await C.mem().fila; const i = C.item(k); return [i.st, i.ref, /EQ99/.test(i.aviso)]; }, ['linha-cadastro-proposta:' + J, J]), ['gravado', 'Linha 360°', true]);
     // na pasta: proposta recusada não entrega as fotos dela, mesmo com o nome da pasta igual ao id
     const muda = path.join(tmp, 'Muda'); fs.mkdirSync(path.join(muda, J), { recursive: true });
     fs.writeFileSync(path.join(muda, J, 'proposta.json'), JSON.stringify({ ...prop(J, nomes()), baseMapa: 'mapa-2' })); fs.writeFileSync(path.join(muda, J, n0), jpg);

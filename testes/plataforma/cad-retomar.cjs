@@ -21,9 +21,9 @@ const cores = ['#1f6fe0', '#14804a', '#b26f00', '#c23b3a', '#6b4fbb', '#0e7c86',
 const fora = () => { if (FileSystemFileHandle.prototype.__fora) return; const o = FileSystemFileHandle.prototype.createWritable; FileSystemFileHandle.prototype.__fora = 1;
   FileSystemFileHandle.prototype.createWritable = function (...a) { if (sessionStorage.getItem('teste.fora.' + this.name) === '1') return Promise.reject(new DOMException('pasta fora (teste)', 'NotAllowedError')); return o.apply(this, a); }; };
 // aprova pela função, escolhendo "Usar o do celular" em todo conflito
-const aprovar = (f, id) => f.evaluate(async id => { const it = vacCelCaixa.lista('cd').find(i => i.p.id === id), A = await CadProp.analisar(it.p, Store.data, it), e = {};
+const aprovar = (f, id) => f.evaluate(async id => { await vacCelCaixa.pronto(); const it = vacCelCaixa.lista('cd').find(i => i.p.id === id), A = await CadProp.analisar(it.p, Store.data, it), e = {};
   A.linhas.filter(l => l.estado === 'conflito').forEach(l => { e[l.k] = 'celular'; }); const r = await CadProp.aplicar(it.p, it, e); return r && { estado: r.estado, copiadas: r.copiadas, ja: r.ja, est: A.linhas.map(l => l.estado), ...(r.motivo ? { motivo: r.motivo } : {}) }; }, id);
-const item = (f, id) => f.evaluate(id => { const i = vacCelCaixa.lista('cd').find(i => i.p.id === id); return i && JSON.parse(JSON.stringify(i)); }, id);
+const item = (f, id) => f.evaluate(async id => { await vacCelCaixa.pronto(); const i = vacCelCaixa.lista('cd').find(i => i.p.id === id); return i && JSON.parse(JSON.stringify(i)); }, id);
 const pontosDe = (b, id) => (b.pontos || []).filter(q => String(q.id) === id).length;
 const comEq = (b, c) => (b.pontos || []).filter(q => q.ativo !== false && (q.equipamentos || []).map(String).includes(String(c))).map(q => String(q.id));
 

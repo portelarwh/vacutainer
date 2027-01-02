@@ -38,11 +38,14 @@ test('Pausa que não desconta preserva o impacto cadastrado',()=>{
  assert.equal(day.events[0].impact.deducts,false);assert.equal(day.events[0].impact.a,true);
 });
 
+/* a ordem das versões é a da caixa de entrada, a de verdade */
+const ordemCel=rodar('({'+trecho(app.text('comum/interface'),'  tempo: v => Math.max(','  /* x (com a hora hx)')+trecho(app.text('comum/interface'),'  num: v => ','  /* quantos tubos vale')+'item:()=>null})');
+
 test('Uma OS criada pendente recebe o fim, peças e ação uma única vez',()=>{
  const data={os:[],eventos:[]};
- const apply=rodar(trecho(equip,'function applyOp(D,op)','/* ---------- Store:')+'applyOp',{clone:structuredClone});
+ const apply=rodar(trecho(equip,'function applyOp(D,op)','/* ---------- Store:')+'applyOp',{clone:structuredClone,vacCelCaixa:ordemCel});
  const Store={data,commit:op=>apply(data,{...op,id:Math.random()})};
- const eq=rodar(trecho(equip,'const EqImp={','/* 3.2.66 · ROT-01')+'};EqImp',{Store,eqs:()=>[{codigo:'E'}],vacCelCaixa:{exigeValidacao:()=>false},vacMarcas:rodar(app.text('comum/marcas')+'\n;vacMarcas'),novoId:()=>1,celTipoOS:()=>'',celPrio:()=>'',brh:String,user:()=>'',vacPessoa:{eu:()=>({id:1})},CEL_TIPO:{},CEL_COND:{}});
+ const eq=rodar(trecho(equip,'const EqImp={','/* 3.2.66 · ROT-01')+'};EqImp',{Store,eqs:()=>[{codigo:'E'}],vacCelCaixa:{...ordemCel,exigeValidacao:()=>false},vacMarcas:rodar(app.text('comum/marcas')+'\n;vacMarcas'),novoId:()=>1,celTipoOS:()=>'',celPrio:()=>'',brh:String,user:()=>'',vacPessoa:{eu:()=>({id:1})},CEL_TIPO:{},CEL_COND:{}});
  const a={a:'manutencao',id:'Z',tec:'Ana',eq:'E',ini:'2026-12-12T11:00',sit:'pendente',motivoPend:'peca',tipo:'corretiva',mf:'R',cond:'linha'};
  eq.gravar(a);
  const b={...a,sit:'concluida',acao:'Feito',pecas:['P']};
@@ -71,11 +74,11 @@ test('Reenvio atualiza somente a origem, distingue máquinas e recusa horas sem 
  const ps={id:1,snap:{code:'T1'},initialCatalogId:1,intervals:[{id:1,start:360,end:420}]};
  const day={lineId:'A',date:'2026-12-12',id:1,shifts:[ps],events:[{id:'local',minutes:2,intervalId:1}]};
  const d={productionDays:[day],shifts:[{code:'T1'}],catalogs:[{code:'C',id:1}],downtimeCodes:[{code:'R',id:1,allowsManualDuration:true}],machines:[{id:1,code:'M1'},{id:2,code:'M2'}]};
- const ctx={App:{sel:{lineId:'A'}},db:()=>d,Store:{mutate:fn=>fn(d,()=>{})},Model:{meta:()=>({})},by:()=>'',dayById:()=>day,assertEditable(){},assertHoras(){},touch(){},startEditing(){},conferirProducao(){},conferirScrapTurno(){},Engine:{byId:(a,id)=>a.find(x=>x.id===id)},U:{toMin:x=>Number(x.slice(0,2))*60,fmt:String,between:()=>true,sum:(a,f)=>a.reduce((n,v)=>n+f(v),0)},uid:()=>day.events.length+1,vacPessoa:{achar:()=>({nome:'Homônimo'})}};
+ const ctx={confirm:()=>false,fq:String,App:{sel:{lineId:'A'}},db:()=>d,Store:{mutate:fn=>fn(d,()=>{})},Model:{meta:()=>({})},by:()=>'',dayById:()=>day,assertEditable(){},assertHoras(){},touch(){},startEditing(){},conferirProducao(){},conferirScrapTurno(){},Engine:{byId:(a,id)=>a.find(x=>x.id===id)},U:{toMin:x=>Number(x.slice(0,2))*60,fmt:String,between:()=>true,sum:(a,f)=>a.reduce((n,v)=>n+f(v),0)},uid:()=>day.events.length+1,vacPessoa:{achar:()=>({nome:'Homônimo'})}};
  ctx.vacCelCaixa=rodar(trecho(app.text('comum/interface'),'const vacCelCaixa =','/* 1.8.48 · CAD-CONS')+'vacCelCaixa',{localStorage:memoria()});
  ctx.toMin=ctx.U.toMin;ctx.vacPessoa={achar:id=>id==='02'?{codigo:'02',nome:'Cadastrado'}:null};
  const imp=rodar(trecho(prod,'function impactSnap(code)','function saveEvent(')+trecho(prod,'function importarTurno(','function setGoods(')+'const Actions={importarTurno};'+trecho(prod,'const CelImp = {','/* 3.2.40 · IMP-CEL')+'};CelImp',ctx);
- const pacote={a:'meu-turno',id:'X',d:day.date,t:'T1',c:'C',opId:'02',op:'Homônimo',s:[['06:00','07:00',12]],st:3,n:'original'};
+ const pacote={a:'meu-turno',id:'X',d:day.date,u:'un',t:'T1',c:'C',opId:'02',op:'Homônimo',s:[['06:00','07:00',12]],st:3,n:'original'};
  const evento=(min,maq='M1')=>['06:00',min,'R','R',maq];
  const aplicar=(p,extra={})=>{const r=imp.aplicar({...pacote,p,...extra});assert.equal(r.erros.length,0,r.erros.join())};
  ps.scrap=17;ps.responsibleId='local';
@@ -112,10 +115,10 @@ test('Reenvio atualiza somente a origem, distingue máquinas e recusa horas sem 
 test('Caixa preserva a revisão nova e QR não confirma uma edição posterior',()=>{
  const localStorage=memoria();
  const caixa=rodar(trecho(app.text('comum/interface'),'const vacCelCaixa =','/* 1.8.48 · CAD-CONS')+'vacCelCaixa',{localStorage});
- const item={a:'meu-turno',id:1,editadoEm:'2026-12-12',n:'novo'};
+ const item={a:'meu-turno',id:1,d:'2026-12-12',u:'mil',editadoEm:'2026-12-12',n:'novo'};
  caixa.receber(item);
  // versão antiga é pulada e vira aviso; o resto do pacote entra
- const r=caixa.receber({a:'linha-plataforma',mt:[{...item,editadoEm:'2026-12-11',n:'antigo'},{a:'meu-turno',id:2,editadoEm:'2026-12-11',n:'outro'}],mm:[]});
+ const r=caixa.receber({a:'linha-plataforma',mt:[{...item,editadoEm:'2026-12-11',n:'antigo'},{a:'meu-turno',id:2,d:'2026-12-11',u:'mil',editadoEm:'2026-12-11',n:'outro'}],mm:[]});
  assert.equal(r.conflitos,1);assert.equal(r.novos,1);
  assert.equal(caixa.lista().find(i=>i.k==='meu-turno:1').p.n,'novo');
  assert.ok(caixa.lista().some(i=>i.k==='meu-turno:2'));
@@ -181,14 +184,17 @@ function telaArquivo(){
 
 test('Arquivo da caixa exige cópia idêntica e preserva pendências, edições e avisos abertos',async()=>{
  const ctx=telaArquivo(),item={st:'gravado',recebidoEm:'2020-01-01',p:{}};
- let caixa={itens:[{...item,k:'a'},{...item,k:'b'},{...item,k:'c',st:'pendente'},{...item,k:'d',em:'2099-01-01'}],avisos:[{visto:false,recebidoEm:'2020-01-01'}]};
- Object.assign(ctx,{App:{render(){}},ImpCel:{},C:{ler:()=>caixa,gravar:c=>caixa=c},esc:String});
+ /* a função arquivar de verdade (vacCelCaixa), com os registros em memória no lugar do IndexedDB */
+ const C=rodar(trecho(app.text('comum/interface'),'const vacCelCaixa =','/* 1.8.48 · CAD-CONS')+'vacCelCaixa',{localStorage:memoria(),vacCelArq:{apagar:async()=>{}}});
+ const I=new Map([{...item,k:'a'},{...item,k:'b'},{...item,k:'c',st:'pendente'},{...item,k:'d',em:'2099-01-01'}].map((i,o)=>[i.k,{k:i.k,o,i}])),A=new Map([['v',{k:'v',visto:false,recebidoEm:'2020-01-01'}]]);
+ C.mem=()=>({itens:I,avisos:A,meta:{}});C.pronto=async()=>true;C.mexe=f=>{const r=f(C.vista(I,A,{}));return{r,gravou:Promise.resolve(r)}};
+ Object.assign(ctx,{App:{render(){}},ImpCel:{},C,esc:String});
  rodar(trecho(app.text('motor/portal'),"$('#icLimpar').onclick","$('#icVolta').onclick"),ctx);
- ctx.$('#icLimpar').onclick();
- await ctx.abrir('#icConfere',new Blob(['outra']));assert.equal(caixa.itens.length,4);
- caixa.itens[1].p={n:'alteração'};
+ await ctx.$('#icLimpar').onclick();
+ await ctx.abrir('#icConfere',new Blob(['outra']));assert.equal(C.ler().itens.length,4);
+ I.get('b').i.p={n:'alteração'};
  await ctx.abrir('#icConfere',ctx.copia);
- assert.deepEqual(caixa.itens.map(x=>x.k),['b','c','d']);assert.equal(caixa.avisos.length,1);
+ assert.deepEqual(Array.from(C.ler().itens,x=>x.k),['b','c','d']);assert.equal(C.ler().avisos.length,1);
 });
 
 test('Arquivo do aparelho só libera histórico conferido, sem fotos, pendências ou edição recente',async()=>{
@@ -247,7 +253,7 @@ test('Atendimentos diferentes da mesma OS conservam PDFs diferentes',()=>{
 
 test('O backup do mesmo turno mantém o aviso de reabertura e não cria conflito',()=>{
  const caixa=rodar(trecho(app.text('comum/interface'),'const vacCelCaixa =','/* 1.8.48 · CAD-CONS')+'vacCelCaixa',{localStorage:memoria()});
- const item={a:'meu-turno',id:'T',editadoEm:'2026-12-12',st:14};
+ const item={a:'meu-turno',id:'T',d:'2026-12-12',u:'mil',editadoEm:'2026-12-12',st:14};
  caixa.receber({...item,alt:{tipo:'reaberto',em:'2026-12-11'}});
  assert.equal(caixa.receber(item).iguais,1);assert.ok(caixa.lista()[0].p.alt);
  assert.equal(caixa.receber({...item,st:17}).conflitos,1);

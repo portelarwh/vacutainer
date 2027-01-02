@@ -202,7 +202,7 @@ Segue o [FLUXO-AGENTES](FLUXO-AGENTES.md). As três frentes dão a ordem; quanta
 
 ## 7. Autorizações pedidas
 
-Mudam cálculo, permissão, critério ou base. **Todas aprovadas em 01/01/2027, como recomendadas.** O sim vale só para estes itens.
+Mudam cálculo, permissão, critério ou base. **Todas aprovadas como recomendadas: A1 a A15 em 01/01/2027; A16 em 02/01/2027.** O sim vale só para estes itens.
 
 | Nº | Item | Recomendação | Entrega |
 |---|---|---|---|
@@ -221,6 +221,7 @@ Mudam cálculo, permissão, critério ou base. **Todas aprovadas em 01/01/2027, 
 | A13 | DEC-SIM-SCRAP: usar a performance real | Sim | 23 |
 | A14 | D03, D04, D17, D29 e D30 | As recomendações de [PENDENCIAS](../PENDENCIAS.md#3-decisões-suas); D11 fica como está | 25 |
 | A15 | Trem de integração: até 3 entregas leves num teste completo só | Sim, nas ondas 1 e 5, com um ensaio antes; a previsão não conta com esse ganho | 4 a 6, 18 a 25 |
+| A16 | Campos aditivos da caixa única: `rev`, `assin` e `chegou` em rotinas, atendimentos rápidos, turno do celular e revisão da OS; `cel` na auditoria de Equipamentos; pedidos da liderança no checklist | Sim, só acréscimo | 16 |
 
 ## 8. Depende do responsável
 

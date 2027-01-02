@@ -1,5 +1,6 @@
 // AUTOR-ESPERA (01/01/2027) · ação que espera a pasta antes de gravar é de quem clicou. Se a pessoa da sessão mudou durante a espera, nada é gravado nem fica na fila, e a tela avisa.
 //  Equipamentos › Concluir OS: controle; desativada no cadastro; sai e descarta; outra pessoa entra por outra aba. Antes, a OS saía sem autor ou assinada por quem entrou.
+//  Equipamentos › caixa do celular › Gravar todas: a espera é entre as fatias.
 //  Iniciativas › Anexar arquivo, Paradas › Limpar base e as demais ações da tabela M (Paradas, Linha 360°, Administração, cadastro, Waste e Produção): controle; sai; outra pessoa por outra aba.
 // Uso: node autor-na-espera.cjs [ação,ação…]   (sem nada, todas)
 // A espera fica presa e é solta pelo teste; a troca é a de verdade, pela casca. Cada caso abre a própria pasta. Pessoas e dados fictícios.
@@ -33,6 +34,12 @@ const M = {
     abre: async f => { await f.evaluate(id => { App.osSel = id; ir('os'); }, OS); await f.locator('.det [data-st="concluída"]').click(); await f.fill('#ocFeito', T); await f.fill('#ocMin', '15'); }, age: f => f.locator('.mod-bg [data-ok]').click(),
     le: "const o=b.os.find(o=>o.id==='OS-FICT-9');return{st:o.status,ap:(o.apontamentos||[]).map(a=>[a.porId,a.txt])}", limpo: () => ({ st: 'aberta', ap: [] }), certo: { st: 'concluída', ap: [[ANA, T]] },
     fica: async f => { assert.equal(await f.inputValue('#ocFeito'), T, 'o texto fica na janela'); assert.equal(await f.isEnabled('.mod-bg [data-ok]'), true); } },
+  /* caixa de entrada (entrega 16): Gravar todas grava em fatias e espera entre elas. Aqui cada fatia leva uma rotina e a espera presa é a de depois da 1ª, que já é da Ana; as outras duas ficam na caixa */
+  'equip-caixa': { rota: 'equip', titulo: 'Equipamentos', acao: 'gravar todas as rotinas da caixa', arq: 'equipamentos-base.json', trava: '^nenhum$', modo: 'getFile', aviso: /A pessoa mudou.*1 já tinha.*2 continua.*na caixa, sem gravar/, outraFila: true, aud: 'b.auditoria.filter(a=>a.ref!=="lote-1").map(a=>[a.id,a.por||""])',
+    abre: async f => { await f.evaluate(async () => { const rt = n => ({ a: 'rotina', v: 1, id: 'lote-' + n, editadoEm: '2026-11-14T12:00:00.000Z', d: '2026-11-14', tec: 'Téc X', tecId: '9099', fechada: true, l: [{ id: 'l1', eq: 'EQ01', eqn: 'E', tipo: 'ajuste', min: 10, atId: '' }], tot: 10 }); await vacCelCaixa.guarda({ a: 'linha-plataforma', v: 1, mt: [], mm: [], rt: [1, 2, 3].map(rt) });
+      const st = setTimeout, pn = performance.now.bind(performance); let s = 0; performance.now = () => pn() + (EqImp.ocupado ? s += 100 : s); window.setTimeout = (fn, ms, ...a) => ms === undefined && EqImp.ocupado && window.__porta ? (window.__presa = true, window.__porta.then(fn)) : st(fn, ms, ...a); EqImp.caixa(); await vacCelCaixa.pronto(); }); await f.waitForSelector('#rtTodos:not([disabled])'); await f.waitForTimeout(500); },
+    age: f => f.evaluate(() => { document.querySelector('#rtTodos').click(); }), le: "return{r:(b.rotinas||[]).filter(x=>/^lote-[23]$/.test(x.id)).map(x=>x.gravadaPor)}", limpo: () => ({ r: [] }), certo: { r: [NOME, NOME] },
+    fica: async f => assert.deepEqual(await f.evaluate(() => [1, 2, 3].map(n => { const i = vacCelCaixa.item('rotina:lote-' + n); return [i.por || '', n > 1 ? i.st : '']; })), [[NOME, ''], ['', 'pendente'], ['', 'pendente']], 'o que não foi gravado continua na caixa, sem autor') },
   inic: { titulo: 'Iniciativas / Ações', arq: 'iniciativas-base.json', trava: 'laudo', modo: 'close', aviso: /A pessoa mudou.*não foi anexado/,
     abre: f => f.evaluate(() => { App.sel = Store.data.acoes[0].id; ir('acoes'); }), age: f => f.setInputFiles('#evArq', { name: 'laudo.txt', mimeType: 'text/plain', buffer: Buffer.from('fictício') }),
     le: "return{ev:b.acoes.flatMap(a=>(a.evidencias||[]).filter(e=>e.txt==='laudo.txt').map(e=>e.porId))}", limpo: () => ({ ev: [] }), certo: { ev: [ANA] },
@@ -117,6 +124,7 @@ const caso = (m, nome, abas, muda) => { const X = M[m], F = FAM[X.fam || 'padrao
   await f.evaluate(() => { parent.__av.length = 0;   /* o que a tela disse no preparo não é resposta da ação */ window.__porta = new Promise(r => { parent.__solta = () => { window.__porta = null; r(); }; }); }); await X.age(f, A); await f.waitForFunction(() => window.__presa);
   if (muda) await muda({ A, B, conta, descarta, sessao });
   /* o quadro de quem clicou é lido na hora em que a espera termina: com outra pessoa, a casca troca o quadro logo depois */
+  await A.p.waitForTimeout(+process.env.VAC_ATRASO || 0);   /* VAC_ATRASO=5000: a espera dura mais 5 s (corrida de máquina lenta) */
   const tela = await A.p.evaluate(async () => { let u; __solta(); for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 50)); try { u = __tela(); } catch (e) { } if (__av.length) break; } return u; });
   await A.p.waitForTimeout(2500); const av = await A.p.evaluate(() => __av), { ids, por, ...r } = await noArquivo(), { ids: i0, por: p0, ...r0 } = antes;
   if (X.outraFila && tela) tela.fila = 0;
