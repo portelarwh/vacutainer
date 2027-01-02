@@ -6651,8 +6651,8 @@ function saveSysPath(id,html){const list=systems().map(x=>x.id===id?{...x,html}:
 function adapt(s,d,mod){if(d&amp;&amp;d.exports){const v=vacExportsOk(d.exports,1,s.nome);if(!v.ok)return{sys:s,erro:v.motivo,mod};if(s.id==='inic')d={...d,exports:vacInicNoDia(d.exports,todayISO())}}
  const f={oee:adaptOEE,gel:adaptGel,perdas:adaptPerdas,paradas:adaptParadas}[s.id]||adaptGeneric;const r=f(d,s.nome);r.ex=d.exports||null;r.sys=s;(r.pend||[]).forEach(p=>{if(!p.mod)p.mod=s.id});r.mod=mod;r.updatedAt=d.updatedAt||d.savedAt||d.lastSavedAt||d.lastModifiedAt||null;r.updatedBy=d.updatedBy||d.savedBy||d.lastModifiedBy||'';r.temExports=!!d.exports;return s.id==='paradas'&amp;&amp;d.exports?paradaVirada(r):r}
 /* PARADA-UNICA (4.0.36) · o resumo do Paradas lido na hora de mostrar: a partir da data do cadastro, as paradas são as da Produção (vacParadaUnica). Sem data, é o mesmo objeto de sempre */
-function paradaVirada(r){const cru=r.exCru=r.ex,k0=r.kpis,s0=r.serie,ex=()=>vacParadaUnica.virar(cru,(MOD.data.oee||{}).ex||null);
- const de=(k,f)=>Object.defineProperty(r,k,{get:f,enumerable:true,configurable:true});de('ex',ex);de('kpis',()=>{const v=ex();return v===cru?k0:v.kpis||k0});de('serie',()=>{const v=ex();return v===cru?s0:serieDoModulo(v.serie)});return r}
+function paradaVirada(r){let k0=r.kpis,s0=r.serie;r.exCru=r.ex;const ex=()=>r.exCru?vacParadaUnica.virar(r.exCru,(MOD.data.oee||{}).ex||null):r.exCru;
+ const de=(k,get,set)=>Object.defineProperty(r,k,{get,set,enumerable:true,configurable:true});de('ex',ex,v=>{r.exCru=v});de('kpis',()=>{const v=ex();return v===r.exCru?k0:v.kpis||k0},v=>{k0=v});de('serie',()=>{const v=ex();return v===r.exCru?s0:serieDoModulo(v.serie)},v=>{s0=v});return r}
 const unicaDe=()=>vacParadaUnica.vale(vacCad(),todayISO());
 /* ----- severidade: no exports das páginas (exportsVersion 1) sev 1 = urgente, 2 = atenção.
    Dentro do Portal vale a mesma escala: 1 = urgente, 2 = atenção (decisão PR76). ----- */
@@ -81037,14 +81037,14 @@ html.vac-sobre .topbar { margin-right:calc(-1 * var(--vac-barra,0px)); border-ri
       "id": "portal",
       "path": "Plataforma.html#motor/portal",
       "version": "3.1.26",
-      "sha256": "4d8e164fcae080fda4d6d1147f7dd813fc5fe96a3f39cac2aa371612d0dc7009",
-      "bytes": 2119653
+      "sha256": "d54372b557d4e51e3d8d0f89c78d704809910c73b37312937cc45b2e9e712040",
+      "bytes": 2119724
     }
   ],
   "limitations": [
     "Projetos e conteúdo técnico OSM/MES/AM/TPM mantêm os limites documentados nas fontes."
   ],
-  "enginesSha256": "98d2512565e6c35eff2da173bb5e6acf98ae7a22e1454d3a251a4db476b303de",
+  "enginesSha256": "b5866b8931afcd8f8a591a0545b1616c479bfbf74e17604e4005f4fb6f799da4",
   "originRevision": "ffc9ee8",
   "sourceMode": "single-html",
   "originEnginesSha256": "a87a64ad0c328f70e102b2ae888790a9b5d5a9bd05778652a7ce7cae140e40d2"
