@@ -125,6 +125,8 @@ Quem muda `celular/turno-regras` ou `celular/avisos-regras` roda depois `node sc
 
 **Cronômetro (entrega 13):** ao montar, escolha Sem tempo, Tempo total ou Por atividade. Quem preenche toca em **Iniciar** e depois em **OK e próxima**. Precisa do receptor publicado com o `receptor-drive.gs` atual; com o anterior, o checklist vai sem cronômetro e o app avisa. Regras em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › CHK-CRONO.
 
+**Pedido no NOK e aviso de desafio reprovado (entrega 21):** os dois vêm desligados e precisam do receptor 9. Ligue em Administração › Apps de celular e envie o cadastro aos celulares, primeiro ao da liderança. Regras em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › entrega 21.
+
 ## Cadastro de campo no Drive (receptor v8, 24/12/2026)
 
 O lado do celular é o Cadastro de campo do ADM (seção acima, Linha 2.53.0). O receptor v8 inclui tudo o que a v7 faz. Também recusa (`invalido`) criar checklist com duas perguntas de mesma `chave`, ou incluir num já enviado uma com a `chave` de outra dele: a plataforma recusaria o arquivo na importação. O que já estava gravado não é conferido.
@@ -276,7 +278,7 @@ A plataforma não lê o Drive. Para levar o resultado à Limpeza:
 
 1. No celular de quem envia checklist, abra o resultado e toque em **Baixar arquivo para a plataforma**. Ou, no Drive, abra `Checklist/turno/` e baixe o `.json` (pode ser mais de um).
 2. Na plataforma, Linha 360° › Limpeza e organização › **Importar do celular**. Confira a prévia e toque em **Importar**.
-3. Para NOK que precisa de ação ou OS, abra na página Iniciativas ou Equipamentos. O celular ainda não tem tela para pedir (ver CHK-PEDIDOS em [PENDENCIAS](../PENDENCIAS.md)).
+3. Para NOK que precisa de ação ou OS: com os pedidos ligados (CHK-PEDIDOS, desligados de fábrica), o pedido feito no celular vem na execução importada, com o botão. Sem pedido, abra na página Iniciativas ou Equipamentos.
 
 Precisa de **Lançar / editar** na linha **Equipamentos** de Administração › Perfis (a Linha 360° usa essa permissão); ela libera também lançar OS em Equipamentos. Os perfis padrão Liderança e Supervisor não têm. O mesmo checklist não entra duas vezes. As fotos continuam no Drive. A verificação independente (GMP-05) vem da conferência e aparece à parte na prévia: com o nome, "parcial" ou "pendente". Regras em [FUNCIONALIDADES](../docs/FUNCIONALIDADES.md) › CHK-RESULTADO.
 

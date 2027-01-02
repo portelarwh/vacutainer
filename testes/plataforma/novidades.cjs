@@ -22,6 +22,8 @@ const html = fs.readFileSync(path.resolve(__dirname, '../../Plataforma.html'));
     assert.equal(r.primeira, versao, `a versão ${versao} da plataforma precisa ser a primeira entrada das Novidades (Administração › Novidades)`);
     assert.equal(r.versoes[0], versao); assert.ok(r.versoes.length >= 10 && r.itens >= r.versoes.length);
     assert.deepEqual([...r.versoes].sort((a, b) => b.localeCompare(a, undefined, { numeric: true })), r.versoes, 'mais recente primeiro');
+    const trocado = await f.evaluate(() => { const N = { nova: 'Novo', novo: 'Novo', melhoria: 'Melhoria', correcao: 'Correção', 'correção': 'Correção' }, esp = NOVIDADES.flatMap(n => n.itens.map(([t, x]) => [N[t] || '?' + t, x])); return [...document.querySelectorAll('.nov-l li')].map((li, i) => [li.querySelector('.pill').textContent, esp[i][0], esp[i][1]]).filter(x => x[0] !== x[1]); });
+    assert.deepEqual(trocado.slice(0, 2), [], trocado.length + ' item(ns) com o tipo trocado na tela: novo e correção não podem sair como Melhoria');
     for (const t of r.tipos) assert.ok(['Novo', 'Melhoria', 'Correção'].includes(t), t);
     console.log(`ok Administração › Novidades: ${r.versoes.length} versões, a mais recente (${versao}) é a da plataforma; itens Novo / Melhoria / Correção`);
     assert.deepEqual(erros, [], 'sem erro de JavaScript'); console.log('ok novidades: sem erro de JavaScript');

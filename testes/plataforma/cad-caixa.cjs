@@ -207,7 +207,7 @@ const ok = m => console.log('ok ' + m);
     assert.deepEqual(await chaves(), [P1, P3]); assert.deepEqual(await guardadas(P1), nomes().sort());
     assert.match(await adm.locator('#icRes').innerText(), /aprovadas e ainda não arquivadas na Linha 360°/, 'o motivo continua na tela');
     // só sobra a aprovada: nada a arquivar, com o motivo
-    await adm.evaluate(() => { ImpCel.msg = ''; App.render(); }); await adm.click('#icLimpar');
+    await adm.evaluate(() => { ImpCel.msg = ''; App.render(); }); await adm.click('#icLimpar'); await adm.locator('#icRes .note').waitFor();   /* o botão espera a caixa (4.0.30) antes de responder */
     assert.match(await adm.locator('#icRes').innerText(), /Nenhum item antigo pronto[\s\S]*1 proposta\(s\) de cadastro[\s\S]*aprovadas e ainda não arquivadas na Linha 360°/);
     assert.equal(await adm.locator('#icConfere').count(), 0);
     ok('C10 "Arquivar itens antigos" deixa a aprovada não arquivada (com o motivo) e leva a arquivada');
